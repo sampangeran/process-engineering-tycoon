@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #0f172a;
+    color: #f8fafc;
+  }
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Marquee scrolling for commodity ticker */
+@keyframes chemTickerScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-ticker {
+  display: flex;
+  width: max-content;
+  animation: chemTickerScroll 34s linear infinite;
+}
+
+.animate-ticker:hover {
+  animation-play-state: paused;
+}
+
+/* Custom sleek dark scrollbar for HUD panels */
+.hud-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.hud-scroll::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+
+.hud-scroll::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 3px;
+}
+
+.hud-scroll::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* Tactile industrial range slider */
+input[type="range"].industrial-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].industrial-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 2px;
+  background: #334155;
+  border: 1px solid #475569;
+}
+
+input[type="range"].industrial-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 16px;
+  width: 12px;
+  border-radius: 2px;
+  background: #eab308;
+  border: 1px solid #0f172a;
+  margin-top: -6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+input[type="range"].industrial-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 2px;
+  background: #334155;
+  border: 1px solid #475569;
+}
+
+input[type="range"].industrial-slider::-moz-range-thumb {
+  height: 16px;
+  width: 12px;
+  border-radius: 2px;
+  background: #eab308;
+  border: 1px solid #0f172a;
+}

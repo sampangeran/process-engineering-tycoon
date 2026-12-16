@@ -1,0 +1,6 @@
+{
+  "name": "CHEMWORKS 2.5D — Isometric Process Tycoon",
+  "description": "An endless sandbox chemical engineering tycoon game with retro 16-bit procedural pixel-art 2.5D isometric graphics, exact petrochemical mass balances, dynamic markets, and live EN/ID control-room HUD.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
