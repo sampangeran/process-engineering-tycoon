@@ -15,23 +15,34 @@ import {
   ArrowRight,
   BookOpen,
   FlaskConical,
+  Leaf,
+  Radar,
+  ShieldAlert,
+  Flame,
 } from 'lucide-react';
 import { Translations } from '../game/i18n';
 import {
   calcDailyWear,
   calcUtilityMultiplier,
+  DISASTER_BASE_CONFIG,
+  getAccessoriesCoveringUnit,
+  getAccessoryRadius,
   getBuildingBonusMultiplier,
   getDailyResearchPoints,
   getExpLevelInfo,
   getExportCapacityForUnit,
+  getLocalUnitPerks,
   getPlantPerks,
   getResearchSpeedMultiplier,
   getTankCapacityForUnit,
   getUnitOutputMultiplier,
   getUnitTurnaroundCost,
+  getUnitTurnaroundDays,
+  getUnitsAffectedByAccessory,
   getUnitUpgradeCost,
   getUnitWearMultiplier,
   isUnitUpgradeable,
+  UnitHourlyEarnings,
 } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
 import {
@@ -52,6 +63,7 @@ interface RightPanelProps {
   atlas: SpriteAtlas;
   state: GameState;
   selectedUnit: PlacedUnit | null;
+  unitHourlyEarnings?: Record<string, UnitHourlyEarnings>;
   activeTab: 'inspector' | 'market';
   isOpen: boolean;
   onToggleOpen: () => void;
@@ -66,6 +78,8 @@ interface RightPanelProps {
   onOpenEncyclopedia: (commodity?: CommodityId) => void;
   onOpenResearch: () => void;
   onUpdateAutoTurnaround: (enabled: boolean, threshold: number) => void;
+  onDispatchDisaster: () => void;
+  onShutdownDisaster: () => void;
 }
 
 export const RightPanel: React.FC<RightPanelProps> = ({
@@ -73,6 +87,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   atlas,
   state,
   selectedUnit,
+  unitHourlyEarnings,
   activeTab,
   isOpen,
   onToggleOpen,
@@ -87,6 +102,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onOpenEncyclopedia,
   onOpenResearch,
   onUpdateAutoTurnaround,
+  onDispatchDisaster,
+  onShutdownDisaster,
 }) => {
   const [selectedCommodity, setSelectedCommodity] = useState<CommodityId>('urea');
   const [showAllCommodities, setShowAllCommodities] = useState(false);
@@ -177,10 +194,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               </div>
               <div className="text-right font-mono text-[10px] tabular-nums leading-snug">
                 {def.kind === 'building' ? (
-                  <div className="text-emerald-300 font-semibold">
-                    {Math.round(getBuildingBonusMultiplier(lv) * 100)}% →{' '}
-                    {Math.round(getBuildingBonusMultiplier(nextLv) * 100)}%
-                  </div>
+                  <>
+                    <div className="text-emerald-300 font-semibold">
+                      {Math.round(getBuildingBonusMultiplier(lv) * 100)}% →{' '}
+                      {Math.round(getBuildingBonusMultiplier(nextLv) * 100)}%
+                    </div>
+                    <div className="text-amber-300">
+                      {t.radiusUpgradeLabel}: {getAccessoryRadius(unit.type, lv).toFixed(1)} →{' '}
+                      {getAccessoryRadius(unit.type, nextLv).toFixed(1)} {t.tilesUnit}
+                    </div>
+                  </>
                 ) : (
                   <>
                     <div className="text-emerald-300 font-semibold">
@@ -312,6 +335,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     if (def.kind === 'building') {
       const installedCount = state.units.filter((u) => u.type === selectedUnit.type).length;
       const bonusMult = getBuildingBonusMultiplier(lv);
+      const radiusTiles = getAccessoryRadius(selectedUnit.type, lv);
+      const targetScope = def.buildingBonus?.effectTarget ?? 'process';
+      const affectedUnits = getUnitsAffectedByAccessory(selectedUnit, state.units);
       return (
         <div className="p-3 space-y-3">
           <div className="flex items-start gap-2.5 pb-3 border-b border-slate-800">
@@ -348,14 +374,135 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             </div>
           </div>
 
+          {/* Localized Effect Radius & Live Covered Units */}
+          {radiusTiles > 0 && (
+            <div className="p-2.5 bg-slate-900/75 border border-amber-500/45 space-y-1.5 font-mono text-[11px] tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 text-amber-300 font-bold">
+                  <Radar className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.effectRadiusLabel}</span>
+                </span>
+                <span className="text-amber-300 font-bold">
+                  {radiusTiles.toFixed(1)} {t.tilesUnit}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[10px]">
+                <span className="text-slate-400">{t.targetScopeLabel}</span>
+                <span className="text-slate-200 font-semibold">{t.targetScopes[targetScope]}</span>
+              </div>
+              <div className="pt-1 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <span
+                  className={
+                    affectedUnits.length > 0
+                      ? 'text-sky-300 font-bold'
+                      : 'text-amber-400/90 font-semibold'
+                  }
+                >
+                  {affectedUnits.length > 0
+                    ? `${affectedUnits.length} ${t.unitsInRangeLabel}`
+                    : t.noUnitsInRangeLabel}
+                </span>
+              </div>
+              {affectedUnits.length > 0 && (
+                <div className="text-[10px] text-sky-200/85 leading-snug">
+                  {affectedUnits
+                    .slice(0, 5)
+                    .map((u) => t.units[u.type].short)
+                    .join(' · ')}
+                  {affectedUnits.length > 5 ? ` +${affectedUnits.length - 5}` : ''}
+                </div>
+              )}
+            </div>
+          )}
+
+          {def.buildingBonus?.co2ScrubRate && (
+            <div className="p-2.5 bg-emerald-950/35 border border-emerald-500/40 space-y-1 font-mono text-[11px] tabular-nums">
+              <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
+                <Leaf className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.inspectorCo2ScrubLabel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">{t.epaAbatementLabel}</span>
+                <span className="text-emerald-300 font-bold">
+                  −{Math.round(def.buildingBonus.co2ScrubRate * bonusMult)} tCO₂/d
+                </span>
+              </div>
+              {(def.buildingBonus.epaBuildDisc ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t.epaGaugeLabel}</span>
+                  <span className="text-cyan-300 font-semibold">
+                    −{Math.round((def.buildingBonus.epaBuildDisc ?? 0) * bonusMult * 100)}%
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {(() => {
+            const ue = unitHourlyEarnings?.[selectedUnit.id];
+            const isLab = selectedUnit.type === 'research_lab' || selectedUnit.type === 'rd_center';
+            const hasEarnings =
+              isLab ||
+              (!!ue && (ue.cashPerHour > 0.01 || ue.expPerHour > 0.01 || ue.rpPerHour > 0.005));
+            if (!hasEarnings) return null;
+            const cashHr = ue?.cashPerHour ?? 0;
+            const expHr = ue?.expPerHour ?? 0;
+            const rpHr = ue?.rpPerHour ?? 0;
+            return (
+              <div className="p-2.5 bg-slate-900/75 border border-slate-700/80 space-y-1 font-mono text-[11px] tabular-nums">
+                <div className="font-sans text-[11px] font-semibold text-amber-300">
+                  {t.liveHourlyEarningsTitle}
+                </div>
+                {cashHr > 0.01 && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">{t.hourlyRevenueLabel}</span>
+                    <span className="text-emerald-400 font-bold text-right">
+                      +${Math.round(cashHr).toLocaleString()}
+                      {t.perHour}{' '}
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        (+${Math.round(cashHr * 24).toLocaleString()}
+                        {t.perDay})
+                      </span>
+                    </span>
+                  </div>
+                )}
+                {expHr > 0.01 && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">{t.hourlyExpLabel}</span>
+                    <span className="text-sky-400 font-bold text-right">
+                      +{expHr >= 10 ? expHr.toFixed(1) : expHr.toFixed(2)} EXP{t.perHour}{' '}
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        (+{Math.round(expHr * 24)}
+                        {t.perDay})
+                      </span>
+                    </span>
+                  </div>
+                )}
+                {(rpHr > 0.005 || isLab) && (
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400">{t.hourlyRpLabel}</span>
+                    <span className="text-cyan-300 font-bold text-right">
+                      +{rpHr.toFixed(2)} {t.researchRpShort}
+                      {t.perHour}{' '}
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        (+{Math.round(rpHr * 24)}
+                        {t.perDay})
+                      </span>
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {(selectedUnit.type === 'research_lab' || selectedUnit.type === 'rd_center') && (
             <div className="pt-3 border-t border-slate-800 space-y-2">
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
                 <span className="text-slate-400">{t.researchPointsLabel}</span>
                 <span className="font-bold text-cyan-300">
                   {state.research.points.toLocaleString()} {t.researchRpShort} (+
-                  {getDailyResearchPoints(state.units)}
-                  {t.perDay})
+                  {(getDailyResearchPoints(state.units) / 24).toFixed(2)}
+                  {t.perHour})
                 </span>
               </div>
               <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
@@ -427,6 +574,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     }
 
     // Process Unit Inspector
+    const localPerks = getLocalUnitPerks(state, selectedUnit);
+    const coveringAccessories = getAccessoriesCoveringUnit(selectedUnit, state.units);
+    const localOverhead = Math.round(def.fixedOverhead * localPerks.overheadMult);
+    const unitDisaster =
+      state.disaster?.active && state.disaster.active.unitId === selectedUnit.id
+        ? state.disaster.active
+        : null;
     const loadPct = Math.round(selectedUnit.operatingLoad * 100);
     const outMult = getUnitOutputMultiplier(lv);
     const wearLvMult = getUnitWearMultiplier(lv);
@@ -436,9 +590,10 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     const cwNow = Math.round(def.cwReq * utilMult * perks.cwReqMult);
     const dailyWear =
       selectedUnit.status === 'RUNNING'
-        ? calcDailyWear(selectedUnit.operatingLoad) * perks.wearMult * wearLvMult
+        ? calcDailyWear(selectedUnit.operatingLoad) * localPerks.wearMult * wearLvMult
         : 0;
-    const turnaroundCost = getUnitTurnaroundCost(state, selectedUnit.type);
+    const turnaroundCost = getUnitTurnaroundCost(state, selectedUnit.type, selectedUnit);
+    const turnaroundDays = getUnitTurnaroundDays(state, selectedUnit);
     const canTurnaround =
       selectedUnit.status !== 'TURNAROUND_IN_PROGRESS' &&
       selectedUnit.condition < 99.5 &&
@@ -471,7 +626,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             </div>
             <div className="flex items-center justify-between gap-2 mt-1">
               <span className="text-[11px] font-mono text-slate-400 tabular-nums">
-                ${effectiveOverhead.toLocaleString()}{t.perDay} · {def.width}×{def.height}
+                ${localOverhead.toLocaleString()}{t.perDay} · {def.width}×{def.height}
               </span>
               {recipeCommodity && (
                 <button
@@ -487,6 +642,110 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </div>
         </div>
 
+        {/* Dedicated Emergency Incident Response Panel when this unit is affected */}
+        {unitDisaster && (
+          <div
+            className={`p-2.5 border space-y-2 font-mono text-[11px] tabular-nums ${
+              unitDisaster.status === 'ACTIVE'
+                ? 'bg-rose-950/60 border-rose-500/80 text-rose-100'
+                : unitDisaster.status === 'SHUTDOWN'
+                  ? 'bg-amber-950/50 border-amber-500/75 text-amber-100'
+                  : 'bg-sky-950/50 border-sky-500/70 text-sky-100'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wide text-[10px]">
+                {unitDisaster.status === 'REPAIRING' ? (
+                  <Wrench className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                ) : unitDisaster.status === 'SHUTDOWN' ? (
+                  <PowerOff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                ) : unitDisaster.kind === 'mini_fire' ? (
+                  <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                ) : (
+                  <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                )}
+                <span>{t.disasterEmergencyPanelTitle}</span>
+              </span>
+              {unitDisaster.status === 'ACTIVE' && (
+                <span className="text-amber-300 font-bold text-[10px]">
+                  {unitDisaster.daysUntilEscalate} {t.disasterEscalateCountdown}
+                </span>
+              )}
+            </div>
+
+            <div className="font-sans font-bold text-xs text-white">
+              {t.disasterKinds[unitDisaster.kind].name}
+            </div>
+
+            {unitDisaster.status === 'ACTIVE' && (
+              <>
+                <div className="space-y-0.5 text-[10px] text-rose-200/90">
+                  <div className="flex justify-between">
+                    <span>{t.epaDailyFineLabel}:</span>
+                    <span className="font-bold text-rose-300">
+                      −${DISASTER_BASE_CONFIG[unitDisaster.kind].dailyPenalty.toLocaleString()}{t.perDay}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>{t.disasterStockLossLabel}:</span>
+                    <span className="font-bold text-orange-300">
+                      −{Math.round(DISASTER_BASE_CONFIG[unitDisaster.kind].dailyStockLossRatio * 100)}%{t.perDay}
+                      {(unitDisaster.totalStockLostTons ?? 0) > 0.5
+                        ? ` (−${Math.round(unitDisaster.totalStockLostTons!)}t)`
+                        : ''}
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={onShutdownDisaster}
+                    className="w-full py-1.5 px-2.5 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.disasterShutdownBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDispatchDisaster}
+                    className="w-full py-1.5 px-2.5 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Wrench className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+
+            {unitDisaster.status === 'SHUTDOWN' && (
+              <>
+                <div className="text-[10px] font-bold text-amber-300">{t.disasterShutdownTag}</div>
+                <p className="font-sans text-[11px] text-amber-200/90 leading-snug">
+                  {t.disasterNeedRepairNote}
+                </p>
+                <button
+                  type="button"
+                  onClick={onDispatchDisaster}
+                  className="w-full py-1.5 px-2.5 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Wrench className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
+                  </span>
+                </button>
+              </>
+            )}
+
+            {unitDisaster.status === 'REPAIRING' && (
+              <div className="text-[11px] font-bold text-sky-200">
+                {t.disasterRepairingTag} · {unitDisaster.repairDaysLeft} {t.daysLeftLabel}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Status + RUN / HALT Toggle */}
         <div className="space-y-2">
           <div className="flex items-center justify-between text-xs font-mono">
@@ -495,7 +754,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </div>
 
           {selectedUnit.status !== 'HARD_TURNAROUND' &&
-            selectedUnit.status !== 'TURNAROUND_IN_PROGRESS' && (
+            selectedUnit.status !== 'TURNAROUND_IN_PROGRESS' &&
+            (!unitDisaster || unitDisaster.status === 'ACTIVE') && (
               <div className="space-y-1">
                 <button
                   type="button"
@@ -586,15 +846,89 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </div>
         )}
 
-        {/* Export Capacity Readout for Export Terminals */}
-        {(selectedUnit.type === 'export' || selectedUnit.type === 'mega_export') && (
-          <div className="pt-3 border-t border-slate-800 flex justify-between font-mono text-xs tabular-nums">
-            <span className="text-slate-400">{t.exportThroughputLabel} Cap</span>
-            <span className="text-emerald-400 font-bold">
-              {Math.round(getExportCapacityForUnit(selectedUnit) * perks.exportCapMult)} t/d
-            </span>
+        {/* CO2 Abatement & Fine Shield Readout for Scrubbers / Carbon Capture Modules */}
+        {def.co2ScrubRate && def.co2ScrubRate > 0 && (
+          <div className="pt-3 border-t border-slate-800">
+            <div className="p-2.5 bg-emerald-950/35 border border-emerald-500/40 space-y-1 font-mono text-[11px] tabular-nums">
+              <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
+                <Leaf className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.inspectorCo2ScrubLabel}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">{t.epaAbatementLabel}</span>
+                <span className="text-emerald-300 font-bold">
+                  {selectedUnit.status === 'RUNNING'
+                    ? `−${(def.co2ScrubRate * outMult * selectedUnit.operatingLoad).toFixed(1)} tCO₂/d`
+                    : `0.0 / −${Math.round(def.co2ScrubRate * outMult)} tCO₂/d`}
+                </span>
+              </div>
+              {(def.overageFineDisc ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t.inspectorFineShieldLabel}</span>
+                  <span className="text-cyan-300 font-bold">
+                    −{Math.round((def.overageFineDisc ?? 0) * 100)}%
+                  </span>
+                </div>
+              )}
+              {(def.epaDecayBonus ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t.epaDailyDecayLabel}</span>
+                  <span className="text-emerald-300">−{def.epaDecayBonus}%/d</span>
+                </div>
+              )}
+            </div>
           </div>
         )}
+
+        {/* Real-Time Hourly Earnings & Export Capacity for Export Terminals */}
+        {(selectedUnit.type === 'export' || selectedUnit.type === 'mega_export') && (() => {
+          const ue = unitHourlyEarnings?.[selectedUnit.id];
+          const cashHr = ue?.cashPerHour ?? 0;
+          const expHr = ue?.expPerHour ?? 0;
+          const tonsHr = ue?.exportedTonsPerHour ?? 0;
+          const capDaily = Math.round(
+            (getExportCapacityForUnit(selectedUnit) + localPerks.exportTonsFlat) * perks.exportCapMult
+          );
+          return (
+            <div className="pt-3 border-t border-slate-800 space-y-2">
+              <div className="p-2.5 bg-slate-900/75 border border-slate-700/80 space-y-1.5 font-mono text-[11px] tabular-nums">
+                <div className="font-sans text-[11px] font-semibold text-amber-300">
+                  {t.liveHourlyEarningsTitle}
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">{t.hourlyRevenueLabel}</span>
+                  <span className={cashHr > 0.01 ? 'text-emerald-400 font-bold text-right' : 'text-slate-500 text-right'}>
+                    +${Math.round(cashHr).toLocaleString()}
+                    {t.perHour}{' '}
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      (+${Math.round(cashHr * 24).toLocaleString()}
+                      {t.perDay})
+                    </span>
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">{t.hourlyExpLabel}</span>
+                  <span className={expHr > 0.01 ? 'text-sky-400 font-bold text-right' : 'text-slate-500 text-right'}>
+                    +{expHr >= 10 ? expHr.toFixed(1) : expHr.toFixed(2)} EXP{t.perHour}{' '}
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      (+{Math.round(expHr * 24)}
+                      {t.perDay})
+                    </span>
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-400">{t.hourlyThroughputLabel}</span>
+                  <span className={tonsHr > 0.01 ? 'text-slate-100 font-semibold text-right' : 'text-slate-500 text-right'}>
+                    {tonsHr.toFixed(1)} t{t.perHour}{' '}
+                    <span className="text-[10px] text-slate-400 font-normal">
+                      ({Math.round(tonsHr * 24)}/{capDaily} t{t.perDay})
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Condition & Turnaround */}
         <div className="pt-3 border-t border-slate-800 space-y-2">
@@ -653,7 +987,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 </span>
               </button>
               <div className="text-[10px] font-mono text-slate-500 text-center">
-                {t.turnaroundCostHint} · {perks.turnaroundDays}d
+                {t.turnaroundCostHint} · {turnaroundDays}d
               </div>
             </div>
           )}
@@ -821,6 +1155,26 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               >
                 {t.limitingReasons[selectedUnit.lastLimitingReason]}
               </span>
+            </div>
+          </div>
+        )}
+
+        {/* Local Support Accessories Covering This Unit */}
+        {coveringAccessories.length > 0 && (
+          <div className="pt-3 border-t border-slate-800 space-y-1.5">
+            <div className="flex items-center gap-1.5 font-sans text-[11px] font-semibold text-sky-300">
+              <Radar className="w-3.5 h-3.5 shrink-0" />
+              <span>{t.activeLocalPerksTitle}</span>
+            </div>
+            <div className="flex flex-wrap gap-1 font-mono text-[10px]">
+              {coveringAccessories.map((acc) => (
+                <span
+                  key={acc.id}
+                  className="px-1.5 py-0.5 bg-sky-950/60 border border-sky-500/50 text-sky-200"
+                >
+                  {t.units[acc.type].short} LV{acc.level || 1}
+                </span>
+              ))}
             </div>
           </div>
         )}

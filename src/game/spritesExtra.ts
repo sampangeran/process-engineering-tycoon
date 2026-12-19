@@ -746,6 +746,301 @@ export function buildExtraSprites(p: SpritePrimitives): Record<string, SpriteEnt
     };
   }
 
+  // 15. Industrial Air Filter 1x1 (Lv 15 Passive CO2 & Particulate Abatement)
+  {
+    const f = createSpriteFrame(p, 1, 1, 64);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 1, 1, 4, '#10b981');
+    // Baghouse steel enclosure with louver intake strips
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.14, 0.16, 0.72, 0.68, 4, 20, '#e2e8f0', '#94a3b8', '#475569', true);
+    // Emerald HEPA intake filter grilles on both front faces
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.22, 0.8, 0.56, 0.06, 9, 10, '#6ee7b7', '#10b981', '#047857');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.82, 0.24, 0.06, 0.52, 9, 10, '#6ee7b7', '#059669', '#065f46');
+    // Rooftop centrifugal exhaust blower housing + clean vent stack
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.24, 0.26, 0.52, 0.48, 24, 6, '#f8fafc', '#cbd5e1', '#64748b');
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 0.5, 0.48, 30, 5, 18, '#f1f5f9', '#cbd5e1', '#64748b', '#34d399', [8], '#10b981');
+    res['industrial_filter_1x1'] = {
+      canvas: f.canvas,
+      anchorX: f.ax,
+      anchorY: f.ay,
+      width: f.width,
+      height: f.height,
+    };
+  }
+
+  // 16. Carbon Scrubber Tower 2x2 (Lv 25 Active Green Tech CO2 Abatement)
+  {
+    const f = createSpriteFrame(p, 2, 2, 88);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 2, 2, 5, '#10b981');
+    // Chemical caustic wash skid & pump house on front-left
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.14, 1.05, 0.76, 0.78, 5, 18, '#d1fae5', '#10b981', '#065f46', true);
+    // Twin packed-bed CO2 absorber & mist-eliminator towers
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 0.62, 0.54, 5, 11, 62, '#ecfdf5', '#10b981', '#065f46', '#6ee7b7', [18, 36, 52], C.STEEL_HI);
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.44, 0.64, 5, 10, 54, C.STEEL_HI, C.STEEL_MID, C.STEEL_DEEP, '#34d399', [16, 34], '#10b981');
+    // Clean-vapor knockout drum on front-right
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.42, 1.45, 5, 8, 28, '#f8fafc', '#cbd5e1', '#64748b', '#a7f3d0', [12], '#059669');
+    // Overhead scrubber crossover ducts
+    p.drawPipeLine(f.ctx, f.ax, f.ay, [[0.62, 0.54, 52], [1.04, 0.58, 58], [1.44, 0.64, 50]], '#34d399', 3.5);
+    p.drawPipeLine(f.ctx, f.ax, f.ay, [[1.44, 0.64, 30], [1.42, 1.45, 28]], '#6ee7b7', 3);
+    res['carbon_scrubber_2x2'] = {
+      canvas: f.canvas,
+      anchorX: f.ax,
+      anchorY: f.ay,
+      width: f.width,
+      height: f.height,
+    };
+  }
+
+  // 17. R&D-Exclusive Carbon Capture Module 2x2 (Amine Absorber + Cryogenic CO2 Liquefaction)
+  {
+    const f = createSpriteFrame(p, 2, 2, 94);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 2, 2, 5, '#06b6d4');
+    // Cryogenic compression & liquefaction module housing
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.14, 0.22, 0.72, 1.54, 5, 22, '#e0f2fe', '#0284c7', '#0c4a6e', true);
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.18, 1.72, 0.64, 0.08, 10, 8, '#a5f3fc', '#22d3ee', '#0e7490');
+    // Gleaming high-capacity amine capture column with emerald/cyan telemetry rings
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.38, 0.56, 5, 12, 72, '#f8fafc', '#14b8a6', '#115e59', '#67e8f9', [18, 36, 54], '#22d3ee');
+    // Twin pressurized liquid-CO2 sequestration spheres on front-right
+    const [c1x, c1y] = p.isoPt(f.ax, f.ay, 1.24, 1.46, 15);
+    drawSphere(f.ctx, c1x, c1y, 10, '#ecfeff', '#14b8a6', '#0f766e', C.OUTLINE);
+    const [c2x, c2y] = p.isoPt(f.ax, f.ay, 1.66, 1.28, 13);
+    drawSphere(f.ctx, c2x, c2y, 8, '#ecfeff', '#38bdf8', '#0369a1', C.OUTLINE);
+    // Cryogenic insulated crossover header
+    p.drawPipeLine(f.ctx, f.ax, f.ay, [[0.5, 0.65, 27], [0.95, 0.6, 42], [1.38, 0.56, 42]], '#22d3ee', 3.5);
+    p.drawPipeLine(f.ctx, f.ax, f.ay, [[1.38, 0.56, 24], [1.24, 1.46, 22]], '#34d399', 3);
+    res['carbon_capture_module_2x2'] = {
+      canvas: f.canvas,
+      anchorX: f.ax,
+      anchorY: f.ay,
+      width: f.width,
+      height: f.height,
+    };
+  }
+
+  // 18. R&D-Exclusive Advanced Fractional Distillation Tower 3x2 & 2x3
+  for (const [w, h] of [[3, 2], [2, 3]] as const) {
+    const f = createSpriteFrame(p, w, h, 112);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, w, h, 6, '#38bdf8');
+    const longX = w >= h;
+    // Dual crude charge preheater furnace with amber sight-glass
+    p.drawIsoBox(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 0.16 : 1.08,
+      longX ? 1.08 : 0.16,
+      longX ? 1.15 : 0.78,
+      longX ? 0.78 : 1.15,
+      6,
+      22,
+      '#e2e8f0',
+      '#475569',
+      '#1e293b',
+      true
+    );
+    p.drawIsoBox(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 0.24 : 1.82,
+      longX ? 1.82 : 0.24,
+      longX ? 0.96 : 0.08,
+      longX ? 0.08 : 0.96,
+      11,
+      7,
+      '#fef08a',
+      '#f97316',
+      '#c2410c'
+    );
+    // Primary ultra-tall Atmospheric Super-Fractionator Column (z=90!)
+    p.drawIsoCylinder(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 1.45 : 0.65,
+      longX ? 0.65 : 1.45,
+      6,
+      13,
+      90,
+      '#f8fafc',
+      '#94a3b8',
+      '#334155',
+      '#38bdf8',
+      [18, 36, 54, 72],
+      '#38bdf8'
+    );
+    // Secondary Vacuum Side-Draw & Aromatics Stabilizer Tower
+    p.drawIsoCylinder(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 2.38 : 1.35,
+      longX ? 1.25 : 2.38,
+      6,
+      10,
+      68,
+      '#e0f2fe',
+      '#0284c7',
+      '#075985',
+      '#fde047',
+      [16, 36, 54],
+      C.STEEL_HI
+    );
+    // Overhead cryogenic reflux condenser drum
+    p.drawIsoCylinder(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 0.65 : 0.58,
+      longX ? 0.58 : 0.65,
+      6,
+      8,
+      44,
+      '#cffafe',
+      '#06b6d4',
+      '#155e75',
+      '#ecfeff',
+      [14, 28],
+      '#38bdf8'
+    );
+    // Multi-stage side-draw overhead vapor lines
+    p.drawPipeLine(
+      f.ctx,
+      f.ax,
+      f.ay,
+      [
+        [longX ? 0.65 : 0.58, longX ? 0.58 : 0.65, 46],
+        [longX ? 1.45 : 0.65, longX ? 0.65 : 1.45, 76],
+        [longX ? 2.38 : 1.35, longX ? 1.25 : 2.38, 66],
+      ],
+      '#38bdf8',
+      3.5
+    );
+    p.drawPipeLine(
+      f.ctx,
+      f.ax,
+      f.ay,
+      [
+        [longX ? 0.72 : 1.45, longX ? 1.45 : 0.72, 28],
+        [longX ? 1.45 : 0.65, longX ? 0.65 : 1.45, 34],
+      ],
+      '#f59e0b',
+      3.5
+    );
+    res[`adv_distillation_${w}x${h}`] = {
+      canvas: f.canvas,
+      anchorX: f.ax,
+      anchorY: f.ay,
+      width: f.width,
+      height: f.height,
+    };
+  }
+
+  // 19. R&D-Exclusive Heavy Cracker Unit 3x2 & 2x3 (Dual-Feed Pyrolysis Furnace + Quench Complex)
+  for (const [w, h] of [[3, 2], [2, 3]] as const) {
+    const f = createSpriteFrame(p, w, h, 108);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, w, h, 6, '#f97316');
+    const longX = w >= h;
+    // Heavy twin-cell pyrolysis cracking furnace block
+    p.drawIsoBox(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 0.16 : 0.22,
+      longX ? 0.22 : 0.16,
+      longX ? 1.35 : 0.85,
+      longX ? 0.85 : 1.35,
+      6,
+      28,
+      '#e2e8f0',
+      '#475569',
+      '#1e293b',
+      true
+    );
+    // Glowing twin amber/crimson pyrolysis radiant burner strips
+    p.drawIsoBox(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 0.22 : 1.03,
+      longX ? 1.03 : 0.22,
+      longX ? 1.2 : 0.08,
+      longX ? 0.08 : 1.2,
+      12,
+      8,
+      '#fef08a',
+      '#f97316',
+      '#b91c1c'
+    );
+    // Twin radiant convection flue stacks above furnace
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, longX ? 0.55 : 0.6, longX ? 0.6 : 0.55, 34, 5, 42, C.STEEL_HI, C.STEEL_MID, C.STEEL_DEEP, '#fbbf24', [14, 28], '#f97316');
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, longX ? 1.15 : 0.62, longX ? 0.62 : 1.15, 34, 5, 38, C.STEEL_HI, C.STEEL_MID, C.STEEL_DEEP, '#fbbf24', [14, 26], '#f97316');
+    // Massive Heavy Quench Oil & Olefin Splitter Column
+    p.drawIsoCylinder(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 2.25 : 1.35,
+      longX ? 0.68 : 2.25,
+      6,
+      13,
+      84,
+      '#ffedd5',
+      '#ea580c',
+      '#7c2d12',
+      '#fde047',
+      [18, 38, 60],
+      '#38bdf8'
+    );
+    // Secondary high-pressure steam-drum / TLE quench vessel on front apron
+    p.drawIsoCylinder(
+      f.ctx,
+      f.ax,
+      f.ay,
+      longX ? 2.2 : 0.68,
+      longX ? 1.46 : 2.2,
+      6,
+      10,
+      46,
+      '#e0f2fe',
+      '#0284c7',
+      '#0c4a6e',
+      '#bae6fd',
+      [16, 32],
+      C.SAFETY_YELLOW
+    );
+    // High-temp transfer-line crossover ducts
+    p.drawPipeLine(
+      f.ctx,
+      f.ax,
+      f.ay,
+      [
+        [longX ? 1.15 : 0.62, longX ? 0.62 : 1.15, 44],
+        [longX ? 1.7 : 0.98, longX ? 0.65 : 1.7, 56],
+        [longX ? 2.25 : 1.35, longX ? 0.68 : 2.25, 56],
+      ],
+      '#f97316',
+      4
+    );
+    p.drawPipeLine(
+      f.ctx,
+      f.ax,
+      f.ay,
+      [
+        [longX ? 2.25 : 1.35, longX ? 0.68 : 2.25, 40],
+        [longX ? 2.2 : 0.68, longX ? 1.46 : 2.2, 40],
+      ],
+      '#38bdf8',
+      3.5
+    );
+    res[`heavy_cracker_${w}x${h}`] = {
+      canvas: f.canvas,
+      anchorX: f.ax,
+      anchorY: f.ay,
+      width: f.width,
+      height: f.height,
+    };
+  }
+
   // === 14 DECORATIVE SITE PROPS ===
 
   // 1. Rubber Safety Cones 1x1
@@ -949,6 +1244,203 @@ export function buildExtraSprites(p: SpritePrimitives): Record<string, SpriteEnt
     const [tx, ty] = p.isoPt(f.ax, f.ay, 1.0, 1.0, 52);
     drawSphere(f.ctx, tx, ty, 9, '#fffbeb', '#fbbf24', '#b45309', C.OUTLINE);
     res['turbine_plaza_2x2'] = { canvas: f.canvas, anchorX: f.ax, anchorY: f.ay, width: f.width, height: f.height };
+  }
+
+  // === 4 EXCLUSIVE MILESTONE ACHIEVEMENT MONUMENTS ===
+
+  // 15. Zero-Incident Safety Bell (Bronze Milestone) 1x1
+  {
+    const f = createSpriteFrame(p, 1, 1, 66);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 1, 1, 4, '#f59e0b');
+    // Stepped sunlit granite plinth
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.14, 0.14, 0.72, 0.72, 4, 6, '#e2e8f0', '#94a3b8', '#64748b');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.24, 0.24, 0.52, 0.52, 10, 4, '#cbd5e1', '#64748b', '#475569');
+    // Dark iron A-frame bell gantry posts & overhead yoke
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 0.26, 0.5, 14, 2, 30, '#64748b', '#334155', '#1e293b', '#94a3b8');
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 0.74, 0.5, 14, 2, 30, '#64748b', '#334155', '#1e293b', '#94a3b8');
+    p.drawPipeLine(
+      f.ctx,
+      f.ax,
+      f.ay,
+      [
+        [0.24, 0.5, 44],
+        [0.5, 0.5, 47],
+        [0.76, 0.5, 44],
+      ],
+      '#475569',
+      3
+    );
+    // Brushed-brass safety bell suspended from yoke
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 0.5, 0.5, 28, 7, 13, '#fef08a', '#f59e0b', '#b45309', '#fde047', [4], '#78350f');
+    const [bx, by] = p.isoPt(f.ax, f.ay, 0.5, 0.5, 28);
+    // Flared bell lip & clapper
+    f.ctx.fillStyle = '#d97706';
+    f.ctx.strokeStyle = C.OUTLINE;
+    f.ctx.lineWidth = 1;
+    f.ctx.beginPath();
+    f.ctx.ellipse(bx, by, 9, 4.5, 0, 0, Math.PI * 2);
+    f.ctx.fill();
+    f.ctx.stroke();
+    f.ctx.fillStyle = '#fef9c3';
+    f.ctx.fillRect(bx - 4, by - 9, 2, 6);
+    f.ctx.fillStyle = '#78350f';
+    f.ctx.fillRect(bx - 1, by + 2, 3, 3);
+    // Bronze safety plaque on front face
+    const [px, py] = p.isoPt(f.ax, f.ay, 0.5, 0.86, 8);
+    f.ctx.fillStyle = '#b45309';
+    f.ctx.fillRect(px - 5, py - 2, 10, 4);
+    f.ctx.fillStyle = '#fde68a';
+    f.ctx.fillRect(px - 3, py - 1, 6, 2);
+    res['safety_bell_monument_1x1'] = { canvas: f.canvas, anchorX: f.ax, anchorY: f.ay, width: f.width, height: f.height };
+  }
+
+  // 16. Crisis Responder Memorial (Silver Milestone) 1x1
+  {
+    const f = createSpriteFrame(p, 1, 1, 74);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 1, 1, 4, '#ef4444');
+    // Dark slate memorial base + silver-trimmed pedestal
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.12, 0.12, 0.76, 0.76, 4, 6, '#475569', '#334155', '#1e293b');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.24, 0.24, 0.52, 0.52, 10, 5, '#e2e8f0', '#94a3b8', '#64748b');
+    // Central brushed-silver memorial obelisk with crimson responder bands
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.34, 0.34, 0.32, 0.32, 15, 28, '#f8fafc', '#cbd5e1', '#64748b');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.33, 0.33, 0.34, 0.34, 22, 4, '#fca5a5', '#ef4444', '#b91c1c');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.33, 0.33, 0.34, 0.34, 34, 3, '#fca5a5', '#ef4444', '#b91c1c');
+    // Sculpted silver crest + glowing safety beacon finial
+    const [fx, fy] = p.isoPt(f.ax, f.ay, 0.5, 0.5, 48);
+    drawSphere(f.ctx, fx, fy, 6, '#ffffff', '#cbd5e1', '#475569', C.OUTLINE);
+    p.drawPolygon(
+      f.ctx,
+      [
+        [fx, fy - 12],
+        [fx + 4, fy - 4],
+        [fx, fy - 2],
+        [fx - 4, fy - 4],
+      ],
+      '#f87171',
+      C.OUTLINE
+    );
+    f.ctx.fillStyle = '#fef08a';
+    f.ctx.fillRect(fx - 1, fy - 8, 2, 4);
+    res['crisis_memorial_1x1'] = { canvas: f.canvas, anchorX: f.ax, anchorY: f.ay, width: f.width, height: f.height };
+  }
+
+  // 17. Coastal Eco Fountain (Gold Milestone) 2x2
+  {
+    const f = createSpriteFrame(p, 2, 2, 74);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 2, 2, 5, '#10b981');
+    // Outer travertine stone basin rim
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.16, 0.16, 1.68, 1.68, 5, 7, '#f1f5f9', '#cbd5e1', '#94a3b8');
+    // Turquoise coastal water pool inside basin
+    const waterPts = [
+      p.isoPt(f.ax, f.ay, 0.28, 0.28, 12),
+      p.isoPt(f.ax, f.ay, 1.72, 0.28, 12),
+      p.isoPt(f.ax, f.ay, 1.72, 1.72, 12),
+      p.isoPt(f.ax, f.ay, 0.28, 1.72, 12),
+    ];
+    p.drawPolygon(f.ctx, waterPts, '#06b6d4', '#0e7490');
+    // Sunlit inner water ripples
+    const ripplePts = [
+      p.isoPt(f.ax, f.ay, 0.44, 0.44, 12),
+      p.isoPt(f.ax, f.ay, 1.56, 0.44, 12),
+      p.isoPt(f.ax, f.ay, 1.56, 1.56, 12),
+      p.isoPt(f.ax, f.ay, 0.44, 1.56, 12),
+    ];
+    p.drawPolygon(f.ctx, ripplePts, '#22d3ee');
+    // Corner emerald planters & manicured shrubs
+    for (const [pu, pv] of [
+      [0.14, 0.14],
+      [1.62, 0.14],
+      [0.14, 1.62],
+      [1.62, 1.62],
+    ] as const) {
+      p.drawIsoBox(f.ctx, f.ax, f.ay, pu, pv, 0.24, 0.24, 5, 8, '#cbd5e1', '#94a3b8', '#64748b');
+      const [sx, sy] = p.isoPt(f.ax, f.ay, pu + 0.12, pv + 0.12, 15);
+      drawSphere(f.ctx, sx, sy, 6, '#86efac', '#10b981', '#047857', C.OUTLINE);
+    }
+    // Tiered central marble pedestal & water bowl
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.0, 1.0, 12, 11, 10, '#f8fafc', '#e2e8f0', '#94a3b8', '#22d3ee');
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.0, 1.0, 22, 6, 14, '#ffffff', '#cbd5e1', '#64748b', '#67e8f9');
+    // Cascading water jet plume & mist droplets
+    const [jx, jy] = p.isoPt(f.ax, f.ay, 1.0, 1.0, 36);
+    f.ctx.strokeStyle = '#cffafe';
+    f.ctx.lineWidth = 2;
+    f.ctx.beginPath();
+    f.ctx.moveTo(jx, jy);
+    f.ctx.lineTo(jx, jy - 16);
+    f.ctx.stroke();
+    f.ctx.strokeStyle = '#67e8f9';
+    f.ctx.lineWidth = 1.5;
+    for (const dx of [-12, -6, 6, 12]) {
+      f.ctx.beginPath();
+      f.ctx.moveTo(jx, jy - 14);
+      f.ctx.quadraticCurveTo(jx + dx * 0.7, jy - 18, jx + dx, jy + 8);
+      f.ctx.stroke();
+    }
+    f.ctx.fillStyle = '#ffffff';
+    f.ctx.fillRect(jx - 3, jy - 18, 6, 3);
+    f.ctx.fillRect(jx - 8, jy - 12, 2, 2);
+    f.ctx.fillRect(jx + 6, jy - 12, 2, 2);
+    res['eco_fountain_2x2'] = { canvas: f.canvas, anchorX: f.ax, anchorY: f.ay, width: f.width, height: f.height };
+  }
+
+  // 18. Golden Molecular Spire (Platinum Milestone) 2x2
+  {
+    const f = createSpriteFrame(p, 2, 2, 96);
+    p.drawFoundationSlab(f.ctx, f.ax, f.ay, 2, 2, 5, '#fbbf24');
+    // Dark obsidian-marble stepped monument plaza with gold border inlay
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.14, 0.14, 1.72, 1.72, 5, 5, '#334155', '#1e293b', '#0f172a');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.34, 0.34, 1.32, 1.32, 10, 5, '#fbbf24', '#d97706', '#92400e');
+    p.drawIsoBox(f.ctx, f.ax, f.ay, 0.48, 0.48, 1.04, 1.04, 15, 6, '#1e293b', '#0f172a', '#020617');
+    // Central gilded steel core column
+    p.drawIsoCylinder(f.ctx, f.ax, f.ay, 1.0, 1.0, 21, 5, 48, '#fef9c3', '#fbbf24', '#b45309', '#fffbeb', [14, 30], '#38bdf8');
+    // 3D sculpted hexagonal benzene molecular ring framing the spire
+    const [cx, cy] = p.isoPt(f.ax, f.ay, 1.0, 1.0, 48);
+    const ringPts: Array<[number, number]> = [
+      [cx, cy - 22],
+      [cx + 19, cy - 11],
+      [cx + 19, cy + 11],
+      [cx, cy + 22],
+      [cx - 19, cy + 11],
+      [cx - 19, cy - 11],
+    ];
+    // Strut outlines + gold metallic bars
+    f.ctx.strokeStyle = C.OUTLINE;
+    f.ctx.lineWidth = 4;
+    f.ctx.beginPath();
+    f.ctx.moveTo(ringPts[0][0], ringPts[0][1]);
+    for (let i = 1; i < ringPts.length; i++) f.ctx.lineTo(ringPts[i][0], ringPts[i][1]);
+    f.ctx.closePath();
+    f.ctx.stroke();
+
+    f.ctx.strokeStyle = '#fbbf24';
+    f.ctx.lineWidth = 2;
+    f.ctx.beginPath();
+    f.ctx.moveTo(ringPts[0][0], ringPts[0][1]);
+    for (let i = 1; i < ringPts.length; i++) f.ctx.lineTo(ringPts[i][0], ringPts[i][1]);
+    f.ctx.closePath();
+    f.ctx.stroke();
+
+    // Inner aromatic ring accent
+    f.ctx.strokeStyle = '#38bdf8';
+    f.ctx.lineWidth = 1.5;
+    f.ctx.beginPath();
+    f.ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    f.ctx.stroke();
+
+    // 6 gleaming golden atom nodes at hexagon vertices
+    for (const [nx, ny] of ringPts) {
+      drawSphere(f.ctx, nx, ny, 4.5, '#fffbeb', '#fbbf24', '#92400e', C.OUTLINE);
+    }
+    // Apex platinum-gold crown orb & spire needle
+    const [axTop, ayTop] = p.isoPt(f.ax, f.ay, 1.0, 1.0, 74);
+    f.ctx.strokeStyle = '#fef08a';
+    f.ctx.lineWidth = 2;
+    f.ctx.beginPath();
+    f.ctx.moveTo(axTop, ayTop);
+    f.ctx.lineTo(axTop, ayTop - 12);
+    f.ctx.stroke();
+    drawSphere(f.ctx, axTop, ayTop, 6, '#ffffff', '#fde047', '#b45309', C.OUTLINE);
+    res['golden_molecular_spire_2x2'] = { canvas: f.canvas, anchorX: f.ax, anchorY: f.ay, width: f.width, height: f.height };
   }
 
   return res;

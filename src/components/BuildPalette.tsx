@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Hammer, X, ArrowRight, Lock, Power, PowerOff, Check, FlaskConical } from 'lucide-react';
+import { Hammer, X, ArrowRight, Lock, Power, PowerOff, Check, FlaskConical, Trophy } from 'lucide-react';
 import { Translations } from '../game/i18n';
-import { getExpLevelInfo, getMissingPrerequisites, isUnitUnlocked } from '../game/simulation';
+import { getAccessoryRadius, getExpLevelInfo, getMissingPrerequisites, isUnitUnlocked } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
 import {
   ACCESSORY_CATEGORIES,
@@ -25,6 +25,7 @@ interface BuildPaletteProps {
   onSelectTool: (tool: UnitTypeId | 'demolish' | null) => void;
   onOpenRoadmapEra: (era: EraId) => void;
   onOpenResearch: () => void;
+  onOpenAchievements?: () => void;
   onToggleHaltAll: () => void;
 }
 
@@ -39,6 +40,7 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
   onSelectTool,
   onOpenRoadmapEra,
   onOpenResearch,
+  onOpenAchievements,
   onToggleHaltAll,
 }) => {
   const [shopMode, setShopMode] = useState<ShopMode>('process');
@@ -105,12 +107,18 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                   {hoveredCopy.name}
                 </span>
                 <span className="font-mono text-[10px] text-slate-400 shrink-0 tabular-nums">
-                  {hoveredDef.requiredResearch ? t.researchExclusiveBadge : `Lv ${hoveredDef.unlockLevel}`}
+                  {hoveredDef.requiredAchievement
+                    ? t.monumentFreeBadge
+                    : hoveredDef.requiredResearch
+                      ? t.researchExclusiveBadge
+                      : `Lv ${hoveredDef.unlockLevel}`}
                 </span>
               </div>
               <div className="flex items-center gap-2 font-mono text-[11px] text-slate-400 mt-1 tabular-nums">
                 <span className={cash >= hoveredDef.capEx ? 'text-emerald-400 font-semibold' : 'text-rose-400 font-semibold'}>
-                  ${hoveredDef.capEx.toLocaleString()}
+                  {hoveredDef.capEx === 0 && hoveredDef.requiredAchievement
+                    ? t.monumentFreeBadge
+                    : `$${hoveredDef.capEx.toLocaleString()}`}
                 </span>
                 <span>·</span>
                 <span>
@@ -126,14 +134,23 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
 
           <p className="text-xs text-slate-200 leading-relaxed mt-2">{hoveredCopy.desc}</p>
 
-          {/* Level or R&D Tech Lock Banner */}
+          {/* Level, Achievement, or R&D Tech Lock Banner */}
           {!hoveredUnlocked && (
             <div
               className={`mt-2 pt-2 border-t border-slate-800 flex items-center justify-between font-mono text-[11px] tabular-nums ${
-                hoveredDef.requiredResearch ? 'text-cyan-300' : 'text-amber-300'
+                hoveredDef.requiredAchievement
+                  ? 'text-amber-300'
+                  : hoveredDef.requiredResearch
+                    ? 'text-cyan-300'
+                    : 'text-amber-300'
               }`}
             >
-              {hoveredDef.requiredResearch ? (
+              {hoveredDef.requiredAchievement ? (
+                <span className="flex items-center gap-1.5 font-bold">
+                  <Trophy className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                  {t.monumentLockedPrefix}: {t.achievements[hoveredDef.requiredAchievement].title}
+                </span>
+              ) : hoveredDef.requiredResearch ? (
                 <>
                   <span className="flex items-center gap-1.5 font-bold">
                     <FlaskConical className="w-3.5 h-3.5 shrink-0" />
@@ -206,20 +223,37 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
               </div>
             )}
 
-          {/* Support Building Bonus Info */}
+          {/* Support Building Bonus & Localized Radius Info */}
           {hoveredDef.kind === 'building' && hoveredDef.buildingBonus && (
-            <div className="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between font-mono text-[11px] tabular-nums">
-              <span className="text-emerald-400 font-semibold">{t.buildingPerkLabel}</span>
-              <span className="text-slate-400">
-                {t.maxStacksLabel}: {hoveredDef.buildingBonus.maxStacks}
-              </span>
+            <div className="mt-2 pt-2 border-t border-slate-800 space-y-1 font-mono text-[11px] tabular-nums">
+              <div className="flex items-center justify-between">
+                <span className="text-amber-300 font-semibold">
+                  {t.effectRadiusLabel}: {getAccessoryRadius(hoveredUnit, 1).toFixed(1)} {t.tilesUnit}
+                </span>
+                <span className="text-sky-300">
+                  {t.targetScopes[hoveredDef.buildingBonus.effectTarget ?? 'process']}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="text-emerald-400 font-semibold">{t.buildingPerkLabel}</span>
+                <span className="text-slate-400">
+                  {t.maxStacksLabel}: {hoveredDef.buildingBonus.maxStacks}
+                </span>
+              </div>
             </div>
           )}
 
           {/* Cosmetic Prop Info */}
           {hoveredDef.kind === 'prop' && (
             <div className="mt-2 pt-2 border-t border-slate-800 font-mono text-[11px] text-slate-400">
-              {t.cosmeticPropNote}
+              {hoveredDef.requiredAchievement && hoveredUnlocked ? (
+                <span className="text-amber-300 font-semibold flex items-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5 shrink-0" />
+                  {t.monumentUnlockedPrefix}: {t.achievements[hoveredDef.requiredAchievement].title}
+                </span>
+              ) : (
+                t.cosmeticPropNote
+              )}
             </div>
           )}
 
@@ -350,7 +384,9 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                 data-tutorial-target={`unit-${unitId}`}
                 onClick={() => {
                   if (!unlocked) {
-                    if (def.requiredResearch) {
+                    if (def.requiredAchievement) {
+                      onOpenAchievements?.();
+                    } else if (def.requiredResearch) {
                       onOpenResearch();
                     } else {
                       onOpenRoadmapEra(getEraForLevel(def.unlockLevel));
@@ -374,18 +410,22 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                 onMouseLeave={() => setHoveredUnit((prev) => (prev === unitId ? null : prev))}
                 className={`relative flex items-center gap-2 px-2 py-1.5 border text-left transition-colors shrink-0 w-[168px] cursor-pointer ${
                   !unlocked
-                    ? def.requiredResearch
-                      ? 'bg-slate-950/90 border-cyan-900/70 text-slate-400 hover:border-cyan-400/70 opacity-85'
-                      : 'bg-slate-950/90 border-slate-800/80 text-slate-500 hover:border-amber-500/50 opacity-80'
+                    ? def.requiredAchievement
+                      ? 'bg-slate-950/90 border-amber-800/70 text-slate-400 hover:border-amber-400/80 opacity-85'
+                      : def.requiredResearch
+                        ? 'bg-slate-950/90 border-cyan-900/70 text-slate-400 hover:border-cyan-400/70 opacity-85'
+                        : 'bg-slate-950/90 border-slate-800/80 text-slate-500 hover:border-amber-500/50 opacity-80'
                     : prereqBlocked
                       ? 'bg-slate-950 border-amber-500/40 text-slate-300 hover:border-amber-400'
                       : selected
                         ? 'bg-amber-500/20 border-amber-400 text-slate-50'
                         : isTutorialTarget
                           ? 'bg-amber-500/15 border-amber-400 text-amber-100'
-                          : affordable
-                            ? 'bg-slate-900 border-slate-800 hover:border-slate-500 text-slate-200'
-                            : 'bg-slate-900/40 border-slate-800/60 text-slate-500 hover:border-slate-700'
+                          : def.requiredAchievement
+                            ? 'bg-amber-950/35 border-amber-500/50 hover:border-amber-300 text-amber-100'
+                            : affordable
+                              ? 'bg-slate-900 border-slate-800 hover:border-slate-500 text-slate-200'
+                              : 'bg-slate-900/40 border-slate-800/60 text-slate-500 hover:border-slate-700'
                 }`}
               >
                 <div className="relative w-9 h-9 shrink-0">
@@ -398,7 +438,9 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                   />
                   {!unlocked && (
                     <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45">
-                      {def.requiredResearch ? (
+                      {def.requiredAchievement ? (
+                        <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                      ) : def.requiredResearch ? (
                         <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
                       ) : (
                         <Lock className="w-3.5 h-3.5 text-amber-400" />
@@ -412,7 +454,12 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                   </div>
                   <div className="flex items-center justify-between font-mono text-[10px] tabular-nums mt-1 gap-1">
                     {!unlocked ? (
-                      def.requiredResearch ? (
+                      def.requiredAchievement ? (
+                        <>
+                          <span className="text-amber-400 font-bold truncate">TROPHY</span>
+                          <span className="text-slate-500">{t.lockedLabel}</span>
+                        </>
+                      ) : def.requiredResearch ? (
                         <>
                           <span className="text-cyan-400 font-bold">{t.researchExclusiveBadge}</span>
                           <span className="text-slate-500">{t.lockedLabel}</span>
@@ -429,8 +476,8 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                       </span>
                     ) : (
                       <>
-                        <span className={affordable ? 'text-amber-400 font-bold' : 'text-rose-400'}>
-                          {priceStr}
+                        <span className={def.requiredAchievement ? 'text-amber-300 font-bold' : affordable ? 'text-amber-400 font-bold' : 'text-rose-400'}>
+                          {def.capEx === 0 && def.requiredAchievement ? t.monumentFreeBadge : priceStr}
                         </span>
                         <span className="text-slate-400">
                           {def.width}×{def.height}

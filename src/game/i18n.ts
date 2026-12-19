@@ -1,7 +1,9 @@
 import {
+  AccessoryTargetScope,
   AchievementCategory,
   AchievementId,
   AchievementTier,
+  BuildingSkinId,
   CommodityCategory,
   CommodityId,
   DisasterKind,
@@ -78,6 +80,7 @@ export interface Translations {
   flaringBanner: string;
   turnaroundBanner: string;
   throttleBanner: string;
+  emissionsBanner: string;
   noExportWarning: string;
   // Warning Diagnostic Help Popovers
   warningHelpBtnTitle: string;
@@ -94,6 +97,7 @@ export interface Translations {
     flaring: { title: string; summary: string; steps: [string, string, string] };
     turnaround: { title: string; summary: string; steps: [string, string, string] };
     insolvency: { title: string; summary: string; steps: [string, string, string] };
+    emissions: { title: string; summary: string; steps: [string, string, string] };
   };
   // Placement Preview Controls
   placementConfirm: string;
@@ -106,6 +110,12 @@ export interface Translations {
   placementOverlayBanner: string;
   disasterBannerPrefix: string;
   disasterDispatchBtn: string;
+  disasterShutdownBtn: string;
+  disasterShutdownTag: string;
+  disasterShutdownToast: string;
+  disasterStockLossLabel: string;
+  disasterEmergencyPanelTitle: string;
+  disasterNeedRepairNote: string;
   disasterRepairingTag: string;
   disasterEscalateCountdown: string;
   disasterResolvedToast: string;
@@ -113,6 +123,7 @@ export interface Translations {
   disasterDispatchedToast: string;
   disasterInsufficientCashToast: string;
   disasterCanvasChipDispatch: string;
+  disasterCanvasChipShutdown: string;
   disasterCanvasChipRepairing: string;
   disasterKinds: Record<DisasterKind, { name: string; short: string; effect: string }>;
   // Build palette
@@ -193,6 +204,27 @@ export interface Translations {
   upgradeVisualTierNote: string;
   buildingActiveBonusTitle: string;
   buildingInstalledCount: string;
+  inspectorCo2ScrubLabel: string;
+  inspectorFineShieldLabel: string;
+  liveHourlyEarningsTitle: string;
+  hourlyRevenueLabel: string;
+  hourlyExpLabel: string;
+  hourlyRpLabel: string;
+  hourlyThroughputLabel: string;
+  // Spatial Accessory Radius & Monument Rewards
+  effectRadiusLabel: string;
+  tilesUnit: string;
+  unitsInRangeLabel: string;
+  noUnitsInRangeLabel: string;
+  radiusUpgradeLabel: string;
+  targetScopeLabel: string;
+  targetScopes: Record<AccessoryTargetScope, string>;
+  activeLocalPerksTitle: string;
+  monumentUnlockedPrefix: string;
+  monumentLockedPrefix: string;
+  monumentShowcaseTitle: string;
+  monumentShowcaseDesc: string;
+  monumentFreeBadge: string;
   viewRecipeBtn: string;
   // Market tab
   spotPricesTitle: string;
@@ -350,6 +382,11 @@ export interface Translations {
   researchInsufficientRp: string;
   researchExclusiveBadge: string;
   unlockViaResearch: string;
+  researchProductQuotaLabel: string;
+  researchProductInTanks: string;
+  researchProductAutoDeliverHint: string;
+  researchProductDeliveredLabel: string;
+  researchDaysProgressLabel: string;
   researchBranches: Record<ResearchBranchId, { name: string; subtitle: string }>;
   researchTechs: Record<ResearchId, { name: string; desc: string; effectSummary: string }>;
   autoTurnaroundTitle: string;
@@ -380,19 +417,37 @@ export interface Translations {
   achStatusAll: string;
   achStatusInProgress: string;
   achStatusUnlocked: string;
+  achStatusCompleted: string;
+  achStatusLocked: string;
   achEmptyFilter: string;
   achMetricRevenue: string;
   achMetricHdpeStreak: string;
   achMetricSurvival: string;
+  buildingSkinsTitle: string;
+  buildingSkinsSubtitle: string;
+  skinEquippedBadge: string;
+  skinEquipBtn: string;
+  skinLockedPrefix: string;
+  skinUnlockedToastPrefix: string;
+  buildingSkins: Record<BuildingSkinId, { name: string; desc: string }>;
   achievementTiers: Record<AchievementTier, string>;
   achievementCategories: Record<AchievementCategory, string>;
   achievements: Record<AchievementId, { title: string; desc: string }>;
-  // EPA Environmental Regulation (Lv 90 CCS Unlock)
+  // EPA Environmental Regulation & Daily Carbon Quotas (Lv 15+)
   epaGaugeLabel: string;
   epaStatusClean: string;
   epaStatusRisk: string;
   epaStatusCritical: string;
+  epaStatusOverQuota: string;
   epaPopoverTitle: string;
+  epaQuotaLabel: string;
+  epaFossilCo2Label: string;
+  epaFlaringCo2Label: string;
+  epaAbatementLabel: string;
+  epaNetCo2Label: string;
+  epaOverageLabel: string;
+  epaEscalationLabel: string;
+  epaDailyFineLabel: string;
   epaNextAuditLabel: string;
   epaDailyDecayLabel: string;
   epaDecayCleanBase: string;
@@ -517,6 +572,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     flaringBanner: 'FLARING: Excess product routed to Flare Stack',
     turnaroundBanner: 'HARD TURNAROUND: Unit offline at 0% condition',
     throttleBanner: 'UTILITY DEFICIT: Process units throttled',
+    emissionsBanner: 'EMISSIONS OVER QUOTA: Escalating daily carbon fine active',
     noExportWarning: 'Place an Export Terminal to sell products',
     warningHelpBtnTitle: 'Explain this warning & how to fix it',
     warningHelpCauseLabel: 'Live Plant Status',
@@ -564,6 +620,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
           'Demolish idle buildings or low-priority units for a 50% CapEx cash refund to restore positive balance.',
         ],
       },
+      emissions: {
+        title: 'Carbon Emissions Over Quota',
+        summary: 'Daily net CO₂ from fossil feedstocks and flaring exceeds your environmental quota, triggering escalating daily government fines.',
+        steps: [
+          'Build Industrial Filters (Site Accessories, Lv 15) and active Carbon Scrubbers (Green Tech, Lv 25) to scrub daily CO₂ emissions.',
+          'Research Carbon Capture Modules (Safety & Env R&D Tier 2) for high-volume 280 tCO₂/d scrubbing and −28% fine mitigation.',
+          'Eliminate flaring, plant Greenbelt Buffer Trees, or throttle fossil-heavy units until Net CO₂ drops within your daily quota.',
+        ],
+      },
     },
     placementConfirm: 'Confirm (Enter)',
     placementRotate: 'Rotate 90° (R)',
@@ -573,14 +638,21 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     spotlightDirectClickHint: 'Click the highlighted button directly to continue',
     placementOverlayBanner: 'Click a concrete tile to preview, then Confirm (✓), Rotate (↻), or Cancel (✕)',
     disasterBannerPrefix: 'PLANT EMERGENCY',
-    disasterDispatchBtn: 'Dispatch Team',
+    disasterDispatchBtn: 'Dispatch Crew',
+    disasterShutdownBtn: 'Emergency Shutdown (Free)',
+    disasterShutdownTag: 'ESD CONTAINED — HALTED',
+    disasterShutdownToast: 'EMERGENCY SHUTDOWN ACTIVATED — FINES & STOCK LOSS STOPPED',
+    disasterStockLossLabel: 'Tank Stock Lost',
+    disasterEmergencyPanelTitle: 'Emergency Incident Response',
+    disasterNeedRepairNote: 'Unit safely halted. Dispatch repair crew when ready to resume operation.',
     disasterRepairingTag: 'REPAIR CREW ON SITE',
     disasterEscalateCountdown: 'd to shutdown',
-    disasterResolvedToast: 'EMERGENCY CONTAINED — UNIT RESTORED (+120 EXP)',
+    disasterResolvedToast: 'EMERGENCY CONTAINED — UNIT RESTORED (+45 EXP)',
     disasterEscalatedToast: 'EMERGENCY ESCALATED — UNIT FORCED TO HARD TURNAROUND',
     disasterDispatchedToast: 'EMERGENCY REPAIR TEAM DISPATCHED',
     disasterInsufficientCashToast: 'Insufficient cash to dispatch emergency crew',
     disasterCanvasChipDispatch: 'DISPATCH',
+    disasterCanvasChipShutdown: 'ESD SAFE',
     disasterCanvasChipRepairing: 'REPAIRING',
     disasterKinds: {
       pipeline_rupture: {
@@ -657,6 +729,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       ccus_emethanol: { name: 'CCUS & E-Methanol Plant', short: 'CCUS E-Methanol', desc: '14 t Green H2 → 24 t E-Methanol (−20% flaring penalty).' },
       saf_plant: { name: 'SAF Bio-Refinery', short: 'SAF Refinery', desc: '20 t Jet Fuel + 8 t Green H2 → 26 t Sustainable Aviation Fuel.' },
       clean_core: { name: 'Zero-Carbon Utility Core', short: 'Clean Core', desc: 'Zero-fuel +600 STM, +650 PWR, +600 CW.' },
+      carbon_scrubber: { name: 'Carbon Scrubber Tower', short: 'Carbon Scrubber', desc: 'Scrubs −140 tCO₂/d, −18% overage fine & −3.5%/d Pollution decay.' },
+      carbon_capture_module: { name: 'Carbon Capture Module', short: 'Carbon Capture', desc: 'R&D Exclusive: Scrubs −280 tCO₂/d, −28% overage fine & −6%/d Pollution decay.' },
+      adv_distillation: { name: 'Advanced Fractional Distillation Tower', short: 'Adv Distillation', desc: 'R&D Exclusive: 160 bbl Crude → 70 t Naphtha + 58 t Diesel + 24 t Fuel Gas + 14 t BTX.' },
+      heavy_cracker: { name: 'Heavy Cracker Unit', short: 'Heavy Cracker', desc: 'R&D Exclusive: 60 t Diesel + 35 t Naphtha → 44 t Ethylene + 32 t Propylene + 18 t BTX + 12 t Fuel Gas.' },
       dcc_unit: { name: 'Deep Catalytic Cracker (DCC)', short: 'Deep Cat Cracker', desc: 'R&D Exclusive: 45 t Naphtha → 26 t Propylene + 16 t Ethylene + 10 t BTX.' },
       he_cracker: { name: 'High-Efficiency Steam Cracker', short: 'HE Steam Cracker', desc: 'R&D Exclusive: 40 t Naphtha → 36 t Ethylene + 10 t Fuel Gas (lower steam & CW draw).' },
       h2_fuel_cell: { name: 'Hydrogen Fuel Cell Array', short: 'H2 Fuel Cell', desc: 'R&D Exclusive: 10 t Green H2 → +260 STM, +340 PWR, +180 CW (+4 EPA decay).' },
@@ -665,6 +741,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       control_room: { name: 'Central Control Room', short: 'Control Room', desc: '−4% plant-wide daily wear per unit.' },
       admin_office: { name: 'Plant Admin Office', short: 'Admin Office', desc: '−3% plant-wide fixed overhead per unit.' },
       security_gate: { name: 'Security Gatehouse', short: 'Gatehouse', desc: '+5% EXP earned across operations.' },
+      industrial_filter: { name: 'Industrial Air Filter', short: 'Industrial Filter', desc: 'Passively scrubs −35 tCO₂/d & −12% EPA buildup (up to 3 stacks).' },
       research_lab: { name: 'Process Research Lab', short: 'Research Lab', desc: 'Generates +10 RP/d (scales with Lv) & unlocks 18-node R&D tree (+12% speed/lv, +4% EXP).' },
       fire_station: { name: 'Industrial Fire Station', short: 'Fire Station', desc: '−10% flaring, −3% wear, and faster/cheaper emergency disaster response.' },
       qc_lab: { name: 'Quality Control Lab', short: 'QC Lab', desc: '+2% export sales price per unit.' },
@@ -687,6 +764,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       flagpole: { name: 'Flagpole Plaza', short: 'Flagpole', desc: 'Company entrance flagpole.' },
       helipad: { name: 'Industrial Helipad', short: 'Helipad', desc: 'Offshore inspection landing pad.' },
       turbine_plaza: { name: 'Executive Turbine Plaza', short: 'Turbine Plaza', desc: 'Monumental complex centerpiece.' },
+      safety_bell_monument: { name: 'Safety Heritage Bell', short: 'Heritage Bell', desc: 'Bronze milestone brass safety bell monument ($0 upkeep).' },
+      crisis_memorial: { name: 'Crisis Response Memorial', short: 'Crisis Memorial', desc: 'Silver milestone emergency crew memorial plaque ($0 upkeep).' },
+      eco_fountain: { name: 'Eco-Sanctuary Fountain', short: 'Eco Fountain', desc: 'Gold milestone botanical water plaza ($0 upkeep).' },
+      golden_molecular_spire: { name: 'Golden Molecular Spire', short: 'Molecular Spire', desc: 'Platinum milestone golden benzene & distillation spire ($0 upkeep).' },
     },
     tabInspector: 'Inspector',
     tabMarket: 'Market',
@@ -744,6 +825,30 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     upgradeVisualTierNote: 'Adds upgraded hardware & badge on pad',
     buildingActiveBonusTitle: 'Active Site Bonus',
     buildingInstalledCount: 'Installed',
+    inspectorCo2ScrubLabel: 'CO₂ Abatement',
+    inspectorFineShieldLabel: 'Overage Fine Shield',
+    liveHourlyEarningsTitle: 'Live Hourly Earnings',
+    hourlyRevenueLabel: 'Revenue',
+    hourlyExpLabel: 'EXP Earned',
+    hourlyRpLabel: 'Research Points',
+    hourlyThroughputLabel: 'Export Flow',
+    effectRadiusLabel: 'Effect Radius',
+    tilesUnit: 'tiles',
+    unitsInRangeLabel: 'units in range',
+    noUnitsInRangeLabel: 'No eligible units in range',
+    radiusUpgradeLabel: 'Radius',
+    targetScopeLabel: 'Affects',
+    targetScopes: {
+      process: 'Process Units',
+      export: 'Export Terminals',
+      process_and_export: 'Process & Export Units',
+    },
+    activeLocalPerksTitle: 'Nearby Support Coverage',
+    monumentUnlockedPrefix: 'Monument',
+    monumentLockedPrefix: 'Achievement',
+    monumentShowcaseTitle: 'Milestone Monuments',
+    monumentShowcaseDesc: 'Unlock exclusive $0-upkeep decorative monuments in Site Accessories via milestones.',
+    monumentFreeBadge: 'FREE MONUMENT',
     viewRecipeBtn: 'Recipe',
     spotPricesTitle: 'Spot Prices',
     thirtyDayHistory: '30-Day History',
@@ -945,13 +1050,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     researchInsufficientRp: 'Need More RP',
     researchExclusiveBadge: 'R&D',
     unlockViaResearch: 'Unlock via R&D',
+    researchProductQuotaLabel: 'Chemical Quota',
+    researchProductInTanks: 'in tanks',
+    researchProductAutoDeliverHint: 'Pulls stock from Tank Farms on start & auto-contributes up to 35% of daily plant output.',
+    researchProductDeliveredLabel: 'Chemical Delivery',
+    researchDaysProgressLabel: 'Lab Research Days',
     researchBranches: {
       metallurgy: { name: 'Metallurgy & Wear', subtitle: 'Alloys & predictive wear reduction' },
       automation: { name: 'Process Automation', subtitle: 'Auto-turnarounds & repair drones' },
-      piping: { name: 'Pipe Rack & Logistics', subtitle: 'Transfer velocity, tanks & export flow' },
-      catalysis: { name: 'Catalytic Processes', subtitle: 'HE Cracker, yield & DCC unit' },
+      piping: { name: 'Pipe Rack & Logistics', subtitle: 'Transfer velocity & Adv. Distillation' },
+      catalysis: { name: 'Catalytic Processes', subtitle: 'HE Cracker, DCC & Heavy Cracker' },
       utilities: { name: 'Utility Efficiency', subtitle: 'Pinch exchangers, VFDs & H2 Fuel Cells' },
-      safety_env: { name: 'Safety & Environment', subtitle: 'Emergency shutdown & flare scrubbers' },
+      safety_env: { name: 'Safety & Environment', subtitle: 'ESD shutoffs & Carbon Capture Modules' },
     },
     researchTechs: {
       corrosion_alloys: {
@@ -977,7 +1087,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       hot_swap_crews: {
         name: 'Automated Turnaround Drones',
         desc: 'Deploys autonomous hovering laser-weld drones over units during turnarounds to slash downtime and labor costs.',
-        effectSummary: 'Deploys Repair Drones · −1d TA · −10% TA cost',
+        effectSummary: 'Deploys Repair Drones · −1d TA · −15% TA cost',
       },
       digital_twin_ai: {
         name: 'Digital Twin Optimization',
@@ -995,12 +1105,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: '+45% pipe speed · +20% tank cap · +15% export',
       },
       cryo_super_headers: {
-        name: 'Cryo-Insulated Super Headers',
-        desc: 'Low-loss thermal headers maximize transfer velocity and recover flare gas.',
-        effectSummary: '+70% pipe speed · +25% export · −25% flaring',
+        name: 'Advanced Fractional Distillation',
+        desc: 'Cryogenic multi-stage trays unlock the Advanced Fractional Distillation Tower alongside super-header transfer gains.',
+        effectSummary: 'Unlocks Adv. Distillation Tower · +70% pipe speed · +25% export',
       },
       zeolite_catalysts: {
-        name: 'Catalyst Optimization',
+        name: 'High-Efficiency Catalysts',
         desc: 'High-selectivity zeolite beds boost yields by 15% and unlock the R&D High-Efficiency Steam Cracker.',
         effectSummary: '+15% process yields · Unlocks HE Steam Cracker',
       },
@@ -1010,9 +1120,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: 'Unlocks DCC Unit · +10% yield · +6% export price',
       },
       nano_supercatalysts: {
-        name: 'Nano-Engineered Supercatalysts',
-        desc: 'Apex catalytic selectivity delivers flagship yields and premium contract pricing.',
-        effectSummary: '+12% yield · +10% export price',
+        name: 'Heavy Pyrolysis Cracking',
+        desc: 'Apex nano-catalytic selectivity unlocks the flagship Heavy Cracker Unit for dual Diesel+Naphtha olefin synthesis.',
+        effectSummary: 'Unlocks Heavy Cracker Unit · +12% yield · +10% export price',
       },
       pinch_heat_exchangers: {
         name: 'Pinch Heat Exchangers',
@@ -1030,14 +1140,14 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: 'Unlocks H2 Fuel Cell Array · +2/d EPA clean decay',
       },
       esd_system: {
-        name: 'Automated Shutoffs (ESD)',
+        name: 'Automated Emergency Shutdown (ESD)',
         desc: 'Safety interlocks prevent flaring penalties when armed and auto-halt units at ≤5% condition.',
         effectSummary: 'Prevents flaring penalties · Auto-halts before 0% wear',
       },
       wet_scrubbers: {
-        name: 'Wet Acid-Gas Scrubbers',
-        desc: 'Caustic spray scrubbers capture sulfur and flare emissions across the complex.',
-        effectSummary: '−30% flaring penalties · −25% EPA flare buildup',
+        name: 'Carbon Capture Modules',
+        desc: 'Amine-absorber scrubbing unlocks the high-capacity Carbon Capture Module (280 tCO₂/d) and cuts flare penalties.',
+        effectSummary: 'Unlocks Carbon Capture Module · −30% flaring · −25% EPA buildup',
       },
       thermal_scrubbers: {
         name: 'Catalytic Thermal Oxidizers',
@@ -1059,24 +1169,39 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     // Achievements & Trophy Room System
     achievementsBtn: 'Trophies',
     achievementsModalTitle: 'Trophy Room & Milestones',
-    achievementsModalSubtitle: 'Unlockable metallic badges, instant cash grants, and EXP milestones across your chemical empire.',
+    achievementsModalSubtitle: 'Unlockable metallic badges, instant cash grants, EXP milestones, and plant-wide industrial building skins.',
     trophyRoomTitle: 'Trophy Room',
     trophyShelfTitle: 'Unlocked Trophy Showcase',
     trophyEmptyShelf: 'Complete operational and financial milestones to display earned badges on your shelf.',
     trophyViewBtn: 'Open Trophy Room',
     achievementsUnlockedCount: 'Unlocked',
     achievementsRewardsClaimed: 'Rewards Claimed',
-    achievementsToastTitle: 'ACHIEVEMENT UNLOCKED',
+    achievementsToastTitle: 'MILESTONE REACHED',
     achievementsUnlockedDay: 'Unlocked Day',
     achievementsAllCategories: 'All',
     achOverallProgressLabel: 'Complex Mastery',
     achStatusAll: 'All',
     achStatusInProgress: 'In Progress',
     achStatusUnlocked: 'Unlocked',
+    achStatusCompleted: 'Completed',
+    achStatusLocked: 'Locked',
     achEmptyFilter: 'No milestones match this filter yet.',
     achMetricRevenue: 'Total Revenue',
     achMetricHdpeStreak: 'Best HDPE No-TA',
     achMetricSurvival: 'Survival Streak',
+    buildingSkinsTitle: 'Plant Building Skins',
+    buildingSkinsSubtitle: 'Equip milestone-unlocked cosmetic finishes across every unit on your pad.',
+    skinEquippedBadge: 'EQUIPPED',
+    skinEquipBtn: 'Equip',
+    skinLockedPrefix: 'Unlock via',
+    skinUnlockedToastPrefix: 'SKIN UNLOCKED',
+    buildingSkins: {
+      industrial_steel: { name: 'Industrial Steel', desc: 'Classic refinery galvanized alloy & safety-amber trim.' },
+      eco_emerald: { name: 'Eco-Emerald Chrome', desc: 'Clean-tech brushed emerald cladding with crisp mint trim.' },
+      cobalt_master: { name: 'Cobalt Process Master', desc: 'Precision deep-cobalt engineering finish with cyan accents.' },
+      obsidian_stealth: { name: 'Obsidian Stealth', desc: 'Matte anodized carbon-graphite plating with titanium bevels.' },
+      billionaire_gold: { name: 'Billionaire Gold Trim', desc: 'Executive brushed champagne-gold cladding & sunlit trim.' },
+    },
     achievementTiers: {
       bronze: 'Bronze',
       silver: 'Silver',
@@ -1091,23 +1216,23 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     achievements: {
       first_profit: { title: 'First Black Ink', desc: 'Complete your first profitable day with positive net cashflow.' },
-      automated_plant: { title: 'Hands-Free Maintenance', desc: 'Research Automated Turnaround Triggers in the Research Lab.' },
+      automated_plant: { title: 'Hands-Free Maintenance', desc: 'Trigger your first Automated Turnaround in live operations.' },
       first_breakthrough: { title: 'First Breakthrough', desc: 'Complete your first Research Lab technology upgrade.' },
-      clean_audit: { title: 'Clean Bill of Health', desc: 'Pass an EPA 15-day compliance audit with zero fines (Lv 90+).' },
+      clean_audit: { title: 'Clean Bill of Health', desc: 'Pass an EPA 15-day compliance audit with zero fines (Lv 15+).' },
       half_million: { title: 'Half-Million Reserve', desc: 'Accumulate $500,000 in cash reserves.' },
       revenue_1m: { title: 'First Million Revenue', desc: 'Generate $1,000,000 in cumulative product sales revenue.' },
-      zero_flare_milestone: { title: 'Zero-Flare Milestone', desc: 'Operate 15 consecutive days with zero product flared.' },
+      zero_flare_milestone: { title: 'Zero-Flare Streak', desc: 'Operate 10 consecutive days with zero product flared. Unlocks Eco-Emerald Chrome skin.' },
       clean_skies_30: { title: 'Clean Skies 30', desc: 'Operate 30 consecutive days without a single flare event.' },
       redline_overdrive: { title: 'Redline Overdrive', desc: 'Operate all load-capable process units simultaneously at 120% load.' },
       exporter_10k: { title: 'Bulk Exporter', desc: 'Ship 10,000 cumulative tons of chemical products.' },
       hdpe_no_ta_2500: { title: 'Continuous HDPE Run', desc: 'Produce 2,500 tons of HDPE Pellets without any HDPE reactor entering turnaround.' },
       survive_1yr: { title: 'First Fiscal Year', desc: 'Survive 1 full year (365 days) of continuous operations without bankruptcy.' },
       peak_engineering: { title: 'Peak Engineering', desc: 'Upgrade any installed unit to maximum Level 10.' },
-      millionaire: { title: 'First Million', desc: 'Reach $1,000,000 in cash reserves.' },
+      millionaire: { title: 'First Million', desc: 'Reach $1,000,000 in cash reserves. Unlocks Obsidian Stealth skin.' },
       revenue_25m: { title: 'Global Sales Leader', desc: 'Generate $25,000,000 in cumulative product sales revenue.' },
-      sustained_redline: { title: 'Sustained Redline', desc: 'Hold all load-capable units at 120% load for 10 consecutive days.' },
+      sustained_redline: { title: 'Sustained Redline', desc: 'Operate at 120% load for 10 consecutive days with zero turnarounds.' },
       survive_2yr: { title: 'Biennial Operations', desc: 'Survive 2 full years (730 days) of continuous operations without bankruptcy.' },
-      green_frontier: { title: 'Green Frontier', desc: 'Build any Era IV Green Tech facility on the pad.' },
+      green_frontier: { title: 'Green Frontier', desc: 'Build any Green Tech or Carbon Scrubbing facility on the pad.' },
       clean_energy_pioneer: { title: 'Clean Energy Pioneer', desc: 'Construct an R&D-exclusive Hydrogen Fuel Cell Array on your pad.' },
       max_footprint: { title: 'Fully Expanded Grid', desc: 'Expand the industrial concrete pad to maximum 48×48 size.' },
       epa_gold_standard: { title: 'EPA Gold Standard', desc: 'Pass 5 consecutive EPA compliance audits without a fine.' },
@@ -1116,30 +1241,41 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       survive_5yr: { title: 'Five-Year Veteran', desc: 'Survive 5 full years (1,825 days) of uninterrupted plant operations.' },
       petrochem_tycoon: { title: 'Petrochemical Tycoon', desc: 'Reach $5,000,000 in cash reserves.' },
       petrochem_mogul: { title: 'Petrochemical Mogul', desc: 'Reach $50,000,000 in cash reserves across your industrial empire.' },
-      first_billion: { title: 'First Billion', desc: 'Amass $1,000,000,000 in corporate cash reserves.' },
+      first_billion: { title: 'Billionaire Tycoon', desc: 'Amass $1,000,000,000 in corporate cash reserves. Unlocks Billionaire Gold Trim skin.' },
       master_of_rd: { title: 'Master of R&D', desc: 'Complete all 18 upgrades across the 6-branch Process Research Tech Tree.' },
       survive_market_crash: { title: 'Survive a Market Crash', desc: 'Weather a full 10-day Global Market Crash (Lv 12+) without going bankrupt.' },
+      market_event_master: { title: 'Market Event Navigator', desc: 'Complete any major 10-day market event (boom, crunch, or crash) with net positive profit.' },
       crisis_responder: { title: 'Emergency Commander', desc: 'Dispatch emergency repair teams to contain 3 plant disasters.' },
       efficiency_10d: { title: '100% Efficiency (10d)', desc: 'Run 10 consecutive days with 100% utilities, zero flaring, and zero breakdowns.' },
-      full_petrochem_chain: { title: 'Full Petrochemical Chain', desc: 'Operate Intake, CDU, Steam Cracker, HDPE Reactor, and Export Terminal together.' },
+      full_petrochem_chain: { title: 'Process Master', desc: 'Operate Intake, CDU/Adv. Distillation, Cracker, HDPE Reactor, and Export Terminal together. Unlocks Cobalt Process Master skin.' },
+      megaplex_50d_no_ta: { title: '32×32 Megaplex Perfection', desc: 'Run a 32×32+ complex with 100% utilities, zero flaring, and zero turnarounds for 50 consecutive days.' },
     },
-    // EPA Environmental Regulation (Lv 90 CCS Unlock)
-    epaGaugeLabel: 'EPA',
-    epaStatusClean: 'CLEAN',
+    // EPA Environmental Regulation & Daily Carbon Quotas (Lv 15+)
+    epaGaugeLabel: 'CO₂',
+    epaStatusClean: 'WITHIN QUOTA',
     epaStatusRisk: 'AUDIT RISK',
     epaStatusCritical: 'CRITICAL',
-    epaPopoverTitle: 'EPA Carbon Compliance (Lv 90 CCS Era)',
+    epaStatusOverQuota: 'OVER QUOTA',
+    epaPopoverTitle: 'Environmental Compliance & Carbon Quota (Lv 15+)',
+    epaQuotaLabel: 'Daily Carbon Quota',
+    epaFossilCo2Label: 'Fossil & Feedstock CO₂',
+    epaFlaringCo2Label: 'Flaring & Fire CO₂',
+    epaAbatementLabel: 'Scrubbers & Abatement',
+    epaNetCo2Label: 'Net Daily Emissions',
+    epaOverageLabel: 'Quota Overage',
+    epaEscalationLabel: 'Fine Escalation Tier',
+    epaDailyFineLabel: 'Daily Overage Fine',
     epaNextAuditLabel: 'Next 15-Day Audit',
     epaDailyDecayLabel: 'Clean-Day Decay',
     epaDecayCleanBase: 'Base clean day',
-    epaDecayGreenUnits: 'Green Tech / CCS units',
+    epaDecayGreenUnits: 'Scrubbers & Green Tech',
     epaDecayTrees: 'Greenbelt trees',
-    epaDecayResearch: 'R&D Fuel Cell Tech',
-    epaThresholdNote: 'Audits trigger every 15 days. Fines apply if Carbon Gauge ≥ 50%.',
-    epaCriticalNote: 'At 100%, an immediate $85,000 critical fine applies and resets gauge to 65% (no forced shutdowns).',
+    epaDecayResearch: 'R&D Clean Tech',
+    epaThresholdNote: 'Exceeding daily CO₂ quota levies escalating daily fines (up to 4.0×). 15-day audits fine if Pollution ≥ 50%.',
+    epaCriticalNote: 'At 100% Pollution, an immediate $85,000 critical fine applies and resets Pollution to 65% (no forced shutdowns).',
     epaTotalFinesLabel: 'Total EPA Fines Paid',
     epaCleanAuditsLabel: 'Clean Audits Streak',
-    epaRoadmapBadge: 'EPA Carbon Regulation',
+    epaRoadmapBadge: 'Carbon Quotas & Industrial Filter',
     epaAuditPassedToast: 'EPA AUDIT PASSED — ZERO FINES',
     epaAuditFineToast: 'EPA AUDIT FINE',
     epaCriticalFineToast: 'EPA CRITICAL VIOLATION FINE',
@@ -1207,11 +1343,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
       research_lab: {
         title: 'Process Research Lab & R&D Tree',
-        summary: 'Generate Research Points (RP) daily to unlock 18 permanent technologies across 6 branches.',
+        summary: 'Combine Capital, Research Points (RP), and generated chemical products to unlock 18 permanent upgrades.',
         bullets: [
           'Place a Process Research Lab ($32k, +10 RP/d) or later an R&D Center (+30 RP/d) from Site Accessories to earn RP and speed up research.',
-          'Research unlocks exclusive units (High-Efficiency Cracker, DCC, H2 Fuel Cell) plus utility savings and yield boosts.',
-          'Unlock Automated Turnaround Drones and Emergency Shutdown (ESD) safety interlocks to automate late-game reliability.',
+          'Chemical quotas pull from stored Tank Farms on start and auto-contribute up to 35% of daily plant output while researching.',
+          'Unlock Automated Turnaround Drones, Carbon Capture Modules, Adv. Fractional Distillation Towers, and Heavy Cracker Units.',
         ],
         actionLabel: 'Open Research Tree',
       },
@@ -1221,19 +1357,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         bullets: [
           'Solar & BESS Microgrids supply clean Power and Cooling Water with zero fuel gas burn and zero carbon footprint.',
           'Green H2 Electrolyzers feed downstream CCUS E-Methanol and SAF Bio-Refineries for top-tier export margins.',
-          'Building Green Tech early prepares your complex for strict EPA Carbon Regulation activating at Level 90.',
+          'Pairing Green Tech with Carbon Scrubbers and Carbon Capture Modules keeps Net CO₂ far below quota.',
         ],
         actionLabel: 'Select Solar Microgrid',
       },
       epa_regulation: {
-        title: 'EPA Carbon Regulation & Audits',
-        summary: 'The EPA Carbon Gauge is now live on the ticker strip with mandatory 15-day compliance audits.',
+        title: 'Environmental Regulation & Carbon Quotas',
+        summary: 'Daily CO₂ carbon quotas and escalating environmental fines are now active on the ticker strip.',
         bullets: [
-          'Flaring raises your Carbon Gauge. Audits run every 15 days — staying below 50% passes with zero fines; reaching 100% triggers an $85k fine.',
-          'Clean zero-flare days automatically decay the gauge, accelerated by Green Tech/CCUS units and Greenbelt Buffer Trees.',
-          'Research Wet Scrubbers, Catalytic Thermal Oxidizers, and ESD interlocks in the Safety & Environment R&D branch to crush flare risk.',
+          'Fossil feedstocks (Crude, NatGas, Fuel Gas) and flaring generate daily CO₂. Exceeding your quota triggers escalating daily fines (up to 4.0×).',
+          'Build Industrial Filters (Site Accessories, Lv 15) right away to scrub −35 tCO₂/d passively, then add Carbon Scrubbers at Lv 25 (−140 tCO₂/d).',
+          'Research Carbon Capture Modules (Safety & Env R&D) and keep Pollution below 50% to pass every 15-day EPA audit with zero fines.',
         ],
-        actionLabel: 'Open Safety & Env R&D',
+        actionLabel: 'Select Industrial Filter',
       },
     },
   },
@@ -1295,6 +1431,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     flaringBanner: 'FLARE: Produk berlebih dibakar di Cerobong Flare',
     turnaroundBanner: 'TURNAROUND WAJIB: Unit mati pada kondisi 0%',
     throttleBanner: 'DEFISIT UTILITAS: Unit proses dibatasi',
+    emissionsBanner: 'EMISI MELEBIHI KUOTA: Denda karbon harian meningkat aktif',
     noExportWarning: 'Pasang Terminal Ekspor untuk menjual produk',
     warningHelpBtnTitle: 'Lihat penyebab & cara mengatasi peringatan ini',
     warningHelpCauseLabel: 'Kondisi Pabrik Saat Ini',
@@ -1342,6 +1479,15 @@ export const TRANSLATIONS: Record<Language, Translations> = {
           'Bongkar bangunan yang tidak terpakai untuk mendapatkan kembali 50% CapEx agar kas kembali positif.',
         ],
       },
+      emissions: {
+        title: 'Emisi Karbon Melebihi Kuota',
+        summary: 'CO₂ bersih harian dari bahan bakar fosil dan flare melewati kuota lingkungan, memicu denda harian pemerintah yang meningkat.',
+        steps: [
+          'Bangun Filter Udara Industri (Aksesori Area, Lv 15) dan Scrubber Karbon aktif (Teknologi Hijau, Lv 25) untuk menyerap CO₂.',
+          'Teliti Modul Penangkap Karbon (R&D Keselamatan Tingkat 2) untuk serapan 280 tCO₂/hr & diskon denda −28%.',
+          'Hentikan flare, tanam Pohon Sabuk Hijau, atau turunkan beban unit fosil hingga CO₂ Bersih kembali di bawah kuota.',
+        ],
+      },
     },
     placementConfirm: 'Konfirmasi (Enter)',
     placementRotate: 'Putar 90° (R)',
@@ -1352,13 +1498,20 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     placementOverlayBanner: 'Klik petak beton untuk pratinjau, lalu Konfirmasi (✓), Putar (↻), atau Batal (✕)',
     disasterBannerPrefix: 'DARURAT PABRIK',
     disasterDispatchBtn: 'Kirim Tim',
+    disasterShutdownBtn: 'Shutdown Darurat (Gratis)',
+    disasterShutdownTag: 'ESD AMAN — DIHENTIKAN',
+    disasterShutdownToast: 'SHUTDOWN DARURAT AKTIF — DENDA & KEBOCORAN STOK BERHENTI',
+    disasterStockLossLabel: 'Stok Tangki Hilang',
+    disasterEmergencyPanelTitle: 'Tanggap Darurat Unit',
+    disasterNeedRepairNote: 'Unit aman dihentikan. Kirim tim perbaikan kapan saja untuk beroperasi kembali.',
     disasterRepairingTag: 'TIM PERBAIKAN DI LOKASI',
     disasterEscalateCountdown: 'hr menuju henti paksa',
-    disasterResolvedToast: 'DARURAT TERATASI — UNIT PULIH (+120 EXP)',
+    disasterResolvedToast: 'DARURAT TERATASI — UNIT PULIH (+45 EXP)',
     disasterEscalatedToast: 'DARURAT MENINGKAT — UNIT MASUK TURNAROUND WAJIB',
     disasterDispatchedToast: 'TIM PERBAIKAN DARURAT DIKIRIM',
     disasterInsufficientCashToast: 'Kas tidak cukup untuk mengirim tim darurat',
     disasterCanvasChipDispatch: 'KIRIM TIM',
+    disasterCanvasChipShutdown: 'ESD AMAN',
     disasterCanvasChipRepairing: 'DIPERBAIKI',
     disasterKinds: {
       pipeline_rupture: {
@@ -1435,6 +1588,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       ccus_emethanol: { name: 'Pabrik CCUS & E-Metanol', short: 'CCUS E-Metanol', desc: '14 t H2 Hijau → 24 t E-Metanol (−20% denda flare).' },
       saf_plant: { name: 'Kilang Bio-Avtur SAF', short: 'Kilang SAF', desc: '20 t Avtur + 8 t H2 Hijau → 26 t Bahan Bakar SAF.' },
       clean_core: { name: 'Inti Utilitas Nol-Karbon', short: 'Inti Bersih', desc: 'Tanpa bahan bakar: +600 UAP, +650 DAYA, +600 AIR.' },
+      carbon_scrubber: { name: 'Menara Scrubber Karbon', short: 'Scrubber Karbon', desc: 'Menyerap −140 tCO₂/hr, −18% denda kuota & −3,5%/hr Polusi.' },
+      carbon_capture_module: { name: 'Modul Penangkap Karbon', short: 'Penangkap Karbon', desc: 'Khusus R&D: Menyerap −280 tCO₂/hr, −28% denda kuota & −6%/hr Polusi.' },
+      adv_distillation: { name: 'Menara Distilasi Fraksional Lanjut', short: 'Distilasi Lanjut', desc: 'Khusus R&D: 160 bbl Minyak → 70 t Nafta + 58 t Solar + 24 t Gas Bakar + 14 t BTX.' },
+      heavy_cracker: { name: 'Unit Perengkah Berat (Heavy Cracker)', short: 'Heavy Cracker', desc: 'Khusus R&D: 60 t Solar + 35 t Nafta → 44 t Etilena + 32 t Propilena + 18 t BTX + 12 t Gas Bakar.' },
       dcc_unit: { name: 'Deep Catalytic Cracker (DCC)', short: 'Unit DCC', desc: 'Khusus R&D: 45 t Nafta → 26 t Propilena + 16 t Etilena + 10 t BTX.' },
       he_cracker: { name: 'Steam Cracker Efisiensi Tinggi', short: 'HE Steam Cracker', desc: 'Khusus R&D: 40 t Nafta → 36 t Etilena + 10 t Gas Bakar (hemat uap & air).' },
       h2_fuel_cell: { name: 'Array Sel Bahan Bakar H2', short: 'Sel Bahan Bakar H2', desc: 'Khusus R&D: 10 t H2 Hijau → +260 UAP, +340 DAYA, +180 AIR (+4 penurunan EPA).' },
@@ -1443,6 +1600,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       control_room: { name: 'Ruang Kontrol Pusat', short: 'Ruang Kontrol', desc: '−4% laju keausan harian seluruh pabrik.' },
       admin_office: { name: 'Kantor Administrasi', short: 'Kantor Admin', desc: '−3% biaya tetap harian pabrik.' },
       security_gate: { name: 'Pos Gerbang Keamanan', short: 'Pos Keamanan', desc: '+5% perolehan EXP operasi.' },
+      industrial_filter: { name: 'Filter Udara Industri', short: 'Filter Industri', desc: 'Menyerap pasif −35 tCO₂/hr & −12% kenaikan EPA (maks 3 tumpukan).' },
       research_lab: { name: 'Laboratorium Riset Proses', short: 'Lab Riset', desc: 'Menghasilkan +10 RP/hr (naik per lv) & membuka pohon R&D 18 node (+12% laju/lv, +4% EXP).' },
       fire_station: { name: 'Pos Pemadam Industri', short: 'Pos Pemadam', desc: '−10% denda flare, −3% keausan, dan respons darurat lebih cepat & hemat.' },
       qc_lab: { name: 'Laboratorium QC', short: 'Lab QC', desc: '+2% harga jual ekspor per unit.' },
@@ -1465,6 +1623,10 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       flagpole: { name: 'Plaza Tiang Bendera', short: 'Tiang Bendera', desc: 'Tiang bendera pintu masuk.' },
       helipad: { name: 'Helipad Industri', short: 'Helipad', desc: 'Landasan helikopter inspeksi.' },
       turbine_plaza: { name: 'Plaza Monumen Turbin', short: 'Plaza Turbin', desc: 'Monumen ikon kompleks pabrik.' },
+      safety_bell_monument: { name: 'Monumen Lonceng Keselamatan', short: 'Lonceng K3', desc: 'Monumen lonceng perunggu hadiah pencapaian ($0 biaya harian).' },
+      crisis_memorial: { name: 'Monumen Tanggap Darurat', short: 'Monumen K3', desc: 'Tugu penghargaan tim tanggap darurat perak ($0 biaya harian).' },
+      eco_fountain: { name: 'Air Mancur Eko-Santuari', short: 'Air Mancur Eko', desc: 'Plaza taman air hadiah pencapaian emas ($0 biaya harian).' },
+      golden_molecular_spire: { name: 'Menara Molekul Emas', short: 'Menara Emas', desc: 'Monumen molekul emas hadiah pencapaian platinum ($0 biaya harian).' },
     },
     tabInspector: 'Inspektor',
     tabMarket: 'Pasar',
@@ -1522,6 +1684,30 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     upgradeVisualTierNote: 'Menambah perangkat & lencana baru di lahan',
     buildingActiveBonusTitle: 'Bonus Pabrik Aktif',
     buildingInstalledCount: 'Terpasang',
+    inspectorCo2ScrubLabel: 'Serapan CO₂',
+    inspectorFineShieldLabel: 'Diskon Denda Kuota',
+    liveHourlyEarningsTitle: 'Pendapatan Per Jam (Live)',
+    hourlyRevenueLabel: 'Pendapatan',
+    hourlyExpLabel: 'Perolehan EXP',
+    hourlyRpLabel: 'Poin Riset',
+    hourlyThroughputLabel: 'Aliran Ekspor',
+    effectRadiusLabel: 'Radius Efek',
+    tilesUnit: 'petak',
+    unitsInRangeLabel: 'unit dalam jangkauan',
+    noUnitsInRangeLabel: 'Belum ada unit target di jangkauan',
+    radiusUpgradeLabel: 'Radius',
+    targetScopeLabel: 'Memengaruhi',
+    targetScopes: {
+      process: 'Unit Proses',
+      export: 'Terminal Ekspor',
+      process_and_export: 'Unit Proses & Ekspor',
+    },
+    activeLocalPerksTitle: 'Cakupan Penunjang Sekitar',
+    monumentUnlockedPrefix: 'Monumen',
+    monumentLockedPrefix: 'Pencapaian',
+    monumentShowcaseTitle: 'Monumen Pencapaian',
+    monumentShowcaseDesc: 'Buka 4 monumen dekoratif gratis biaya harian di Aksesori Area lewat pencapaian.',
+    monumentFreeBadge: 'MONUMEN GRATIS',
     viewRecipeBtn: 'Resep',
     spotPricesTitle: 'Harga Spot',
     thirtyDayHistory: 'Riwayat 30 Hari',
@@ -1723,13 +1909,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     researchInsufficientRp: 'RP Kurang',
     researchExclusiveBadge: 'R&D',
     unlockViaResearch: 'Buka via R&D',
+    researchProductQuotaLabel: 'Kuota Kimia',
+    researchProductInTanks: 'di tangki',
+    researchProductAutoDeliverHint: 'Mengambil stok Tangki saat mulai & otomatis menyetor hingga 35% produksi harian.',
+    researchProductDeliveredLabel: 'Pengiriman Kimia',
+    researchDaysProgressLabel: 'Hari Riset Lab',
     researchBranches: {
       metallurgy: { name: 'Metalurgi & Keausan', subtitle: 'Paduan tahan korosi & sensor aus' },
       automation: { name: 'Otomasi Proses', subtitle: 'Turnaround otomatis & drone las' },
-      piping: { name: 'Rak Pipa & Logistik', subtitle: 'Kecepatan alir, tangki & ekspor' },
-      catalysis: { name: 'Proses Katalitik', subtitle: 'HE Cracker, yield & unit DCC' },
+      piping: { name: 'Rak Pipa & Logistik', subtitle: 'Aliran pipa & Distilasi Lanjut' },
+      catalysis: { name: 'Proses Katalitik', subtitle: 'HE Cracker, DCC & Heavy Cracker' },
       utilities: { name: 'Efisiensi Utilitas', subtitle: 'Penukar panas, VFD & Sel H2' },
-      safety_env: { name: 'Keselamatan & Lingkungan', subtitle: 'ESD darurat & scrubber flare' },
+      safety_env: { name: 'Keselamatan & Lingkungan', subtitle: 'ESD darurat & Penangkap Karbon' },
     },
     researchTechs: {
       corrosion_alloys: {
@@ -1755,7 +1946,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       hot_swap_crews: {
         name: 'Drone Turnaround Otomatis',
         desc: 'Menerbangkan drone las otonom di atas unit selama turnaround untuk memangkas waktu henti dan biaya kru.',
-        effectSummary: 'Aktifkan Drone Perawatan · −1 hr TA · −10% biaya TA',
+        effectSummary: 'Aktifkan Drone Perawatan · −1 hr TA · −15% biaya TA',
       },
       digital_twin_ai: {
         name: 'Optimasi Digital Twin',
@@ -1773,12 +1964,12 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: '+45% laju pipa · +20% tangki · +15% ekspor',
       },
       cryo_super_headers: {
-        name: 'Super Header Krio-Termal',
-        desc: 'Header berinsulasi memaksimalkan kecepatan pipa dan menangkap gas flare.',
-        effectSummary: '+70% laju pipa · +25% ekspor · −25% flare',
+        name: 'Distilasi Fraksional Lanjut',
+        desc: 'Baki kriogenik bertingkat membuka Menara Distilasi Fraksional Lanjut bersama peningkatan pipa super.',
+        effectSummary: 'Buka Menara Distilasi Lanjut · +70% laju pipa · +25% ekspor',
       },
       zeolite_catalysts: {
-        name: 'Optimasi Katalis',
+        name: 'Katalis Efisiensi Tinggi',
         desc: 'Bed zeolit selektif menaikkan yield 15% dan membuka Steam Cracker Efisiensi Tinggi khusus R&D.',
         effectSummary: '+15% hasil unit · Buka HE Steam Cracker',
       },
@@ -1788,9 +1979,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: 'Buka Unit DCC · +10% yield · +6% harga ekspor',
       },
       nano_supercatalysts: {
-        name: 'Superkatalis Rekayasa Nano',
-        desc: 'Selektivitas katalitik puncak menghasilkan yield tertinggi dan kontrak premium.',
-        effectSummary: '+12% yield · +10% harga ekspor',
+        name: 'Perengkahan Pirolisis Berat',
+        desc: 'Selektivitas nano-katalis puncak membuka unit unggulan Heavy Cracker untuk sintesis olefin ganda.',
+        effectSummary: 'Buka Heavy Cracker · +12% yield · +10% harga ekspor',
       },
       pinch_heat_exchangers: {
         name: 'Penukar Panas Pinch',
@@ -1808,14 +1999,14 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         effectSummary: 'Buka Sel Bahan Bakar H2 · +2/hr penurunan EPA',
       },
       esd_system: {
-        name: 'Penghenti Otomatis (ESD)',
+        name: 'Penghenti Darurat Otomatis (ESD)',
         desc: 'Interlock keselamatan mencegah denda flare saat aktif dan menghentikan unit pada kondisi ≤5%.',
         effectSummary: 'Cegah denda flare · Hentikan unit sebelum 0%',
       },
       wet_scrubbers: {
-        name: 'Scrubber Gas Asam Basah',
-        desc: 'Scrubber semprot kaustik menangkap sulfur dan emisi flare di seluruh kompleks.',
-        effectSummary: '−30% denda flare · −25% kenaikan EPA flare',
+        name: 'Modul Penangkap Karbon',
+        desc: 'Absorber amina membuka Modul Penangkap Karbon berkapasitas 280 tCO₂/hr dan menekan denda flare.',
+        effectSummary: 'Buka Modul Penangkap Karbon · −30% flare · −25% kenaikan EPA',
       },
       thermal_scrubbers: {
         name: 'Oksidator Termal Katalitik',
@@ -1837,24 +2028,39 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     // Achievements & Trophy Room System
     achievementsBtn: 'Trofi',
     achievementsModalTitle: 'Ruang Trofi & Milestone',
-    achievementsModalSubtitle: 'Lencana logam yang dapat dibuka, hibah kas instan, dan milestone EXP di seluruh kompleks.',
+    achievementsModalSubtitle: 'Lencana logam yang dapat dibuka, hibah kas instan, milestone EXP, dan skin bangunan pabrik.',
     trophyRoomTitle: 'Ruang Trofi',
     trophyShelfTitle: 'Etalase Trofi Terbuka',
     trophyEmptyShelf: 'Selesaikan milestone operasi dan keuangan untuk memajang lencana di etalase Anda.',
     trophyViewBtn: 'Buka Ruang Trofi',
     achievementsUnlockedCount: 'Terbuka',
     achievementsRewardsClaimed: 'Hadiah Diklaim',
-    achievementsToastTitle: 'PENCAPAIAN TERBUKA',
+    achievementsToastTitle: 'MILESTONE TERCAPAI',
     achievementsUnlockedDay: 'Terbuka Hari',
     achievementsAllCategories: 'Semua',
     achOverallProgressLabel: 'Penguasaan Kompleks',
     achStatusAll: 'Semua',
     achStatusInProgress: 'Berlangsung',
     achStatusUnlocked: 'Terbuka',
+    achStatusCompleted: 'Selesai',
+    achStatusLocked: 'Terkunci',
     achEmptyFilter: 'Belum ada milestone yang cocok dengan filter ini.',
     achMetricRevenue: 'Total Pendapatan',
     achMetricHdpeStreak: 'Rekor HDPE Tanpa TA',
     achMetricSurvival: 'Lama Bertahan',
+    buildingSkinsTitle: 'Skin Bangunan Pabrik',
+    buildingSkinsSubtitle: 'Pasang tampilan kosmetik hasil milestone ke seluruh bangunan di lahan Anda.',
+    skinEquippedBadge: 'TERPASANG',
+    skinEquipBtn: 'Pasang',
+    skinLockedPrefix: 'Buka via',
+    skinUnlockedToastPrefix: 'SKIN TERBUKA',
+    buildingSkins: {
+      industrial_steel: { name: 'Baja Industri', desc: 'Lapisan baja galvanis kilang klasik dengan aksen kuning aman.' },
+      eco_emerald: { name: 'Krom Zamrud Hijau', desc: 'Lapisan zamrud teknologi bersih dengan aksen mint berkilau.' },
+      cobalt_master: { name: 'Kobalt Master Proses', desc: 'Lapisan teknik biru kobalt presisi dengan aksen sian.' },
+      obsidian_stealth: { name: 'Obsidian Stealth', desc: 'Pelat grafit-karbon gelap matte dengan lis titanium.' },
+      billionaire_gold: { name: 'Emas Miliarder', desc: 'Lapisan emas sampanye eksekutif dengan lis berkilau.' },
+    },
     achievementTiers: {
       bronze: 'Perunggu',
       silver: 'Perak',
@@ -1869,23 +2075,23 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     achievements: {
       first_profit: { title: 'Profit Pertama', desc: 'Selesaikan hari pertama dengan arus kas bersih positif.' },
-      automated_plant: { title: 'Perawatan Otomatis', desc: 'Teliti Pemicu Turnaround Otomatis di Lab Riset.' },
+      automated_plant: { title: 'Perawatan Otomatis', desc: 'Picu Turnaround Otomatis pertama Anda dalam operasi langsung.' },
       first_breakthrough: { title: 'Terobosan Pertama', desc: 'Selesaikan peningkatan teknologi pertama di Lab Riset.' },
-      clean_audit: { title: 'Audit Bersih', desc: 'Lulus audit kepatuhan EPA 15 hari tanpa denda (Lv 90+).' },
+      clean_audit: { title: 'Audit Bersih', desc: 'Lulus audit kepatuhan EPA 15 hari tanpa denda (Lv 15+).' },
       half_million: { title: 'Cadangan Setengah Juta', desc: 'Kumpulkan cadangan kas sebesar $500.000.' },
       revenue_1m: { title: 'Pendapatan Juta Pertama', desc: 'Hasilkan $1.000.000 total pendapatan penjualan produk kumulatif.' },
-      zero_flare_milestone: { title: 'Milestone Bebas Flare', desc: 'Beroperasi 15 hari berturut-turut tanpa ada produk yang dibakar di flare.' },
+      zero_flare_milestone: { title: 'Beruntun Nol-Flare', desc: 'Beroperasi 10 hari berturut-turut tanpa flare. Membuka skin Krom Zamrud Hijau.' },
       clean_skies_30: { title: 'Langit Bersih 30 Hari', desc: 'Beroperasi 30 hari berturut-turut tanpa satu pun kejadian flare.' },
       redline_overdrive: { title: 'Overdrive Garis Merah', desc: 'Operasikan semua unit proses pada beban 120% secara bersamaan.' },
       exporter_10k: { title: 'Eksportir Curah', desc: 'Kirim 10.000 ton kumulatif produk kimia.' },
       hdpe_no_ta_2500: { title: 'Produksi HDPE Kontinu', desc: 'Produksi 2.500 ton Pelet HDPE tanpa ada reaktor HDPE masuk turnaround.' },
       survive_1yr: { title: 'Tahun Fiskal Pertama', desc: 'Bertahan 1 tahun penuh (365 hari) operasi tanpa kebangkrutan.' },
       peak_engineering: { title: 'Rekayasa Puncak', desc: 'Tingkatkan salah satu unit terpasang hingga Level 10.' },
-      millionaire: { title: 'Juta Pertama', desc: 'Capai cadangan kas $1.000.000.' },
+      millionaire: { title: 'Juta Pertama', desc: 'Capai cadangan kas $1.000.000. Membuka skin Obsidian Stealth.' },
       revenue_25m: { title: 'Pemimpin Penjualan Global', desc: 'Hasilkan $25.000.000 total pendapatan penjualan produk kumulatif.' },
-      sustained_redline: { title: 'Redline Berkelanjutan', desc: 'Pertahankan semua unit proses di beban 120% selama 10 hari berturut-turut.' },
+      sustained_redline: { title: 'Redline Berkelanjutan', desc: 'Beroperasi pada beban 120% selama 10 hari berturut-turut tanpa turnaround.' },
       survive_2yr: { title: 'Operasi Dua Tahun', desc: 'Bertahan 2 tahun penuh (730 hari) operasi tanpa kebangkrutan.' },
-      green_frontier: { title: 'Pelopor Hijau', desc: 'Bangun fasilitas Teknologi Hijau Era IV di lahan.' },
+      green_frontier: { title: 'Pelopor Hijau', desc: 'Bangun fasilitas Teknologi Hijau atau Scrubber Karbon di lahan.' },
       clean_energy_pioneer: { title: 'Pelopor Energi Bersih', desc: 'Bangun unit khusus R&D Array Sel Bahan Bakar H2 di lahan.' },
       max_footprint: { title: 'Ekspansi Lahan Penuh', desc: 'Perluas lahan beton industri hingga ukuran maksimal 48×48.' },
       epa_gold_standard: { title: 'Standar Emas EPA', desc: 'Lulus 5 audit kepatuhan EPA berturut-turut tanpa denda.' },
@@ -1894,30 +2100,41 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       survive_5yr: { title: 'Veteran Lima Tahun', desc: 'Bertahan 5 tahun penuh (1.825 hari) operasi pabrik tanpa kebangkrutan.' },
       petrochem_tycoon: { title: 'Taipan Petrokimia', desc: 'Capai cadangan kas $5.000.000.' },
       petrochem_mogul: { title: 'Mogul Petrokimia', desc: 'Capai cadangan kas $50.000.000 di seluruh kerajaan industri.' },
-      first_billion: { title: 'Miliar Pertama', desc: 'Kumpulkan cadangan kas perusahaan sebesar $1.000.000.000.' },
+      first_billion: { title: 'Taipan Miliarder', desc: 'Kumpulkan cadangan kas $1.000.000.000. Membuka skin Emas Miliarder.' },
       master_of_rd: { title: 'Master R&D', desc: 'Selesaikan seluruh 18 peningkatan di 6 cabang Pohon Riset Proses.' },
       survive_market_crash: { title: 'Bertahan dari Krisis Pasar', desc: 'Lewati 10 hari Kejatuhan Pasar Global (Lv 12+) tanpa kebangkrutan.' },
+      market_event_master: { title: 'Navigator Peristiwa Pasar', desc: 'Selesaikan peristiwa pasar besar 10 hari (ledakan, krisis, atau kejatuhan) dengan profit bersih positif.' },
       crisis_responder: { title: 'Komandan Tanggap Darurat', desc: 'Kirim tim perbaikan darurat untuk mengatasi 3 insiden pabrik.' },
       efficiency_10d: { title: 'Efisiensi 100% (10 Hari)', desc: 'Operasi 10 hari berturut-turut dengan utilitas 100%, nol flare, dan tanpa kerusakan.' },
-      full_petrochem_chain: { title: 'Rantai Petrokimia Penuh', desc: 'Jalankan Intake, CDU, Steam Cracker, Reaktor HDPE, dan Terminal Ekspor bersamaan.' },
+      full_petrochem_chain: { title: 'Master Proses', desc: 'Jalankan Intake, CDU/Distilasi Lanjut, Cracker, Reaktor HDPE, dan Terminal Ekspor bersamaan. Membuka skin Kobalt Master Proses.' },
+      megaplex_50d_no_ta: { title: 'Kesempurnaan Megapleks 32×32', desc: 'Jalankan kompleks 32×32+ dengan utilitas 100%, nol flare, dan nol turnaround selama 50 hari berturut-turut.' },
     },
-    // EPA Environmental Regulation (Lv 90 CCS Unlock)
-    epaGaugeLabel: 'EPA',
-    epaStatusClean: 'BERSIH',
+    // EPA Environmental Regulation & Daily Carbon Quotas (Lv 15+)
+    epaGaugeLabel: 'CO₂',
+    epaStatusClean: 'DALAM KUOTA',
     epaStatusRisk: 'RISIKO AUDIT',
     epaStatusCritical: 'KRITIS',
-    epaPopoverTitle: 'Kepatuhan Karbon EPA (Era CCS Lv 90)',
+    epaStatusOverQuota: 'LEWAT KUOTA',
+    epaPopoverTitle: 'Kepatuhan Lingkungan & Kuota Karbon (Lv 15+)',
+    epaQuotaLabel: 'Kuota Karbon Harian',
+    epaFossilCo2Label: 'CO₂ Fosil & Bahan Baku',
+    epaFlaringCo2Label: 'CO₂ Flare & Kebakaran',
+    epaAbatementLabel: 'Scrubber & Penyerapan',
+    epaNetCo2Label: 'Emisi Bersih Harian',
+    epaOverageLabel: 'Kelebihan Kuota',
+    epaEscalationLabel: 'Pengali Denda Eskalasi',
+    epaDailyFineLabel: 'Denda Kuota Harian',
     epaNextAuditLabel: 'Audit 15 Hari Berikutnya',
     epaDailyDecayLabel: 'Penurunan Hari Bersih',
-    epaDecayCleanBase: 'Dasar hari bebas flare',
-    epaDecayGreenUnits: 'Unit Hijau / CCS aktif',
+    epaDecayCleanBase: 'Dasar hari bersih',
+    epaDecayGreenUnits: 'Scrubber & Unit Hijau',
     epaDecayTrees: 'Pohon sabuk hijau',
-    epaDecayResearch: 'Teknologi Sel H2 R&D',
-    epaThresholdNote: 'Audit dilakukan tiap 15 hari. Denda berlaku jika Indikator Karbon ≥ 50%.',
-    epaCriticalNote: 'Di 100%, denda kritis $85.000 langsung dikenakan & indikator kembali ke 65% (tanpa penghentian paksa).',
+    epaDecayResearch: 'Teknologi Bersih R&D',
+    epaThresholdNote: 'Melewati kuota CO₂ harian memicu denda harian meningkat (hingga 4,0×). Audit 15 hari mendenda jika Polusi ≥ 50%.',
+    epaCriticalNote: 'Di 100% Polusi, denda kritis $85.000 langsung dikenakan & polusi kembali ke 65% (tanpa penghentian paksa).',
     epaTotalFinesLabel: 'Total Denda EPA Dibayar',
     epaCleanAuditsLabel: 'Rangkaian Audit Bersih',
-    epaRoadmapBadge: 'Regulasi Karbon EPA',
+    epaRoadmapBadge: 'Kuota Karbon & Filter Industri',
     epaAuditPassedToast: 'AUDIT EPA LULUS — TANPA DENDA',
     epaAuditFineToast: 'DENDA AUDIT EPA',
     epaCriticalFineToast: 'DENDA PELANGGARAN KRITIS EPA',
@@ -1985,11 +2202,11 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       },
       research_lab: {
         title: 'Lab Riset Proses & Pohon R&D',
-        summary: 'Hasilkan Poin Riset (RP) harian untuk membuka 18 teknologi permanen di 6 cabang.',
+        summary: 'Gabungkan Modal, Poin Riset (RP), dan produk kimia hasil pabrik untuk membuka 18 teknologi permanen.',
         bullets: [
           'Bangun Lab Riset ($32k, +10 RP/hr) atau Pusat R&D (+30 RP/hr) dari Aksesori Area untuk meraih RP dan mempercepat riset.',
-          'Riset membuka unit eksklusif (HE Steam Cracker, DCC, Sel Bahan Bakar H2) serta penghematan utilitas dan kenaikan yield.',
-          'Buka Drone Turnaround Otomatis dan interlock darurat ESD untuk mengotomatisasi keandalan pabrik skala besar.',
+          'Kuota produk kimia menarik stok dari Tangki saat mulai & otomatis menyetor hingga 35% produksi harian selama riset.',
+          'Buka Drone Turnaround Otomatis, Modul Penangkap Karbon, Menara Distilasi Lanjut, dan Heavy Cracker.',
         ],
         actionLabel: 'Buka Pohon Riset',
       },
@@ -1999,19 +2216,19 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         bullets: [
           'Mikrogrid Surya & BESS menyuplai Daya dan Air Pendingin tanpa membakar gas dan tanpa jejak karbon.',
           'Elektroliser H2 Hijau memasok pabrik CCUS E-Metanol dan Kilang Bio-Avtur SAF bermargin tinggi.',
-          'Membangun Teknologi Hijau sejak dini menyiapkan kompleks menghadapi Regulasi Karbon EPA di Level 90.',
+          'Padukan Teknologi Hijau dengan Scrubber Karbon & Modul Penangkap Karbon agar CO₂ Bersih jauh di bawah kuota.',
         ],
         actionLabel: 'Pilih Mikrogrid Surya',
       },
       epa_regulation: {
-        title: 'Regulasi Karbon EPA & Audit 15 Hari',
-        summary: 'Indikator Karbon EPA kini aktif di bilah ticker dengan audit kepatuhan rutin tiap 15 hari.',
+        title: 'Regulasi Lingkungan & Kuota Karbon',
+        summary: 'Kuota CO₂ harian dan denda lingkungan meningkat kini aktif di bilah ticker.',
         bullets: [
-          'Flare menaikkan Indikator Karbon. Audit berjalan tiap 15 hari — di bawah 50% bebas denda; menyentuh 100% kena denda $85k.',
-          'Hari bersih bebas flare menurunkan indikator secara otomatis, dipercepat oleh unit Hijau/CCUS dan Pohon Sabuk Hijau.',
-          'Teliti Scrubber Basah, Oksidator Termal, dan ESD di cabang Keselamatan & Lingkungan R&D untuk menekan risiko flare.',
+          'Bahan baku fosil (Minyak, Gas Alam, Gas Bakar) dan flare menghasilkan CO₂ harian. Melewati kuota memicu denda harian hingga 4,0×.',
+          'Bangun Filter Udara Industri (Aksesori Area, Lv 15) untuk menyerap pasif −35 tCO₂/hr, lalu Scrubber Karbon di Lv 25 (−140 tCO₂/hr).',
+          'Teliti Modul Penangkap Karbon (R&D Keselamatan) dan jaga Polusi di bawah 50% untuk lulus setiap audit EPA 15 hari.',
         ],
-        actionLabel: 'Buka R&D Keselamatan',
+        actionLabel: 'Pilih Filter Industri',
       },
     },
   },

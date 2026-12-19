@@ -1,5 +1,6 @@
 import { computeAutoPipes } from './piping';
 import {
+  AccessoryTargetScope,
   ACHIEVEMENT_ORDER,
   ACHIEVEMENTS,
   AchievementId,
@@ -8,6 +9,10 @@ import {
   ActiveMarketEvent,
   BANKRUPTCY_NEGATIVE_DAYS,
   BUILDING_LEVEL_BONUS_STEP,
+  BUILDING_RADIUS_LEVEL_STEP,
+  BUILDING_SKIN_ORDER,
+  BUILDING_SKINS,
+  BuildingSkinId,
   COMMODITIES,
   COMMODITY_ORDER,
   CommodityId,
@@ -19,14 +24,20 @@ import {
   DisasterState,
   EPA_AUDIT_INTERVAL_DAYS,
   EPA_AUDIT_THRESHOLD,
+  EPA_BASE_QUOTA_CO2,
   EPA_CRITICAL_FINE,
   EPA_CRITICAL_RESET_GAUGE,
+  EPA_ESCALATION_STEP,
+  EPA_MAX_ESCALATION_MULT,
+  EPA_OVERAGE_FINE_PER_TON,
+  EPA_QUOTA_PER_LEVEL,
   EPA_REGULATION_UNLOCK_LEVEL,
   EpaComplianceState,
   EraId,
   EXP_REWARDS,
   EXPANSION_STEP,
   EXPORT_CAPACITY_PER_TERMINAL,
+  expForLevel,
   FLARING_PENALTY_PER_TON,
   GameState,
   getUnitFootprint,
@@ -41,6 +52,7 @@ import {
   MARKET_EVENTS_UNLOCK_LEVEL,
   MARKET_VOLATILITY_UNLOCK_LEVEL,
   MAX_GRID_SIZE,
+  MAX_PLAYER_LEVEL,
   MAX_UNIT_LEVEL,
   MILESTONE_TUTORIAL_ORDER,
   MILESTONE_TUTORIALS,
@@ -141,10 +153,16 @@ export function getCashGrantsBetweenExp(prevExp: number, nextExp: number): numbe
 }
 
 export function isUnitUnlocked(
-  state: Pick<GameState, 'exp' | 'lockDownstream'> & { research?: ResearchState },
+  state: Pick<GameState, 'exp' | 'lockDownstream'> & {
+    research?: ResearchState;
+    achievements?: AchievementState;
+  },
   type: UnitTypeId
 ): boolean {
   const def = UNITS[type];
+  if (def.requiredAchievement) {
+    return Boolean(state.achievements?.unlocked?.[def.requiredAchievement]);
+  }
   if (def.requiredResearch) {
     return Boolean(state.research?.completedIds.includes(def.requiredResearch));
   }
@@ -164,7 +182,7 @@ export function getNewlyUnlockedUnits(
   const nextLvl = getExpLevelInfo(nextExp).level;
   if (nextLvl <= prevLvl) return [];
   return UNIT_ORDER.filter((id) => {
-    if (UNITS[id].requiredResearch) return false;
+    if (UNITS[id].requiredResearch || UNITS[id].requiredAchievement) return false;
     const req = UNITS[id].unlockLevel;
     if (!lockDownstream && req <= 16) return false;
     return req > prevLvl && req <= nextLvl;
@@ -269,6 +287,71 @@ export function getExportCapacityForUnit(unit: Pick<PlacedUnit, 'type' | 'level'
   return Math.round(base * getUnitOutputMultiplier(unit.level));
 }
 
+// === LOCALIZED ACCESSORY AREA-OF-EFFECT (AoE) RADII & COVERAGE ===
+
+export interface AccessoryFootprintSpec {
+  type: UnitTypeId;
+  gx: number;
+  gy: number;
+  facing?: Rotation;
+  level?: number;
+}
+
+export function getAccessoryRadius(type: UnitTypeId, level = 1): number {
+  const bonus = UNITS[type]?.buildingBonus;
+  if (!bonus) return 0;
+  const lv = Math.max(1, Math.min(MAX_UNIT_LEVEL, level));
+  return Math.round((bonus.effectRadius + (lv - 1) * BUILDING_RADIUS_LEVEL_STEP) * 10) / 10;
+}
+
+export function isUnitEligibleForAccessoryTarget(
+  target: PlacedUnit,
+  scope: AccessoryTargetScope
+): boolean {
+  const def = UNITS[target.type];
+  if (def.kind !== 'process') return false;
+  const isExport = (def.exportCapacity ?? 0) > 0;
+  if (scope === 'export') return isExport;
+  return true;
+}
+
+export function isUnitInAccessoryRadius(
+  accessory: AccessoryFootprintSpec,
+  target: PlacedUnit
+): boolean {
+  const bonus = UNITS[accessory.type]?.buildingBonus;
+  if (!bonus) return false;
+  if (!isUnitEligibleForAccessoryTarget(target, bonus.effectTarget)) return false;
+  const radius = getAccessoryRadius(accessory.type, accessory.level ?? 1);
+  if (radius <= 0) return false;
+  const fpA = getUnitFootprint(accessory.type, accessory.facing ?? 0);
+  const fpT = getUnitFootprint(target.type, target.facing ?? 0);
+  const cxA = accessory.gx + fpA.width / 2;
+  const cyA = accessory.gy + fpA.height / 2;
+  const cxT = target.gx + fpT.width / 2;
+  const cyT = target.gy + fpT.height / 2;
+  return Math.hypot(cxT - cxA, cyT - cyA) <= radius + 0.001;
+}
+
+export function getUnitsAffectedByAccessory(
+  accessory: AccessoryFootprintSpec,
+  units: PlacedUnit[]
+): PlacedUnit[] {
+  const bonus = UNITS[accessory.type]?.buildingBonus;
+  if (!bonus) return [];
+  return units.filter((u) => isUnitInAccessoryRadius(accessory, u));
+}
+
+export function getAccessoriesCoveringUnit(
+  target: PlacedUnit,
+  units: PlacedUnit[]
+): PlacedUnit[] {
+  if (UNITS[target.type].kind !== 'process') return [];
+  return units.filter(
+    (u) => UNITS[u.type].kind === 'building' && isUnitInAccessoryRadius(u, target)
+  );
+}
+
 // === SUPPORT BUILDING BONUSES & CUMULATIVE PLANT PERKS ===
 
 export interface BuildingBonuses {
@@ -276,13 +359,23 @@ export interface BuildingBonuses {
   wearDisc: number; // capped at 0.28
   overheadDisc: number; // capped at 0.22
   expBoost: number; // capped at 0.45
-  flaringDisc: number; // capped at 0.45 (includes CCUS)
-  turnaroundDaysReduction: number; // 0 or 1
+  flaringDisc: number; // capped at 0.50 (includes CCUS)
+  turnaroundDaysReduction: number; // 0..2
   exportPriceBonus: number; // capped at 0.16
   exportTonsFlat: number; // capped at 150
+  co2ScrubRate: number; // passive tCO2/d scrubbed by active Industrial Filters covering process units
+  epaBuildDisc: number; // capped at 0.36
 }
 
-export function getBuildingBonuses(units: PlacedUnit[]): BuildingBonuses {
+/**
+ * Computes localized support building bonuses that specifically reach `targetUnit`
+ * based on Euclidean AoE radius coverage.
+ */
+export function getLocalBuildingBonusesForUnit(
+  targetUnit: PlacedUnit,
+  units: PlacedUnit[]
+): BuildingBonuses & { coveringAccessories: PlacedUnit[] } {
+  const coveringAccessories = getAccessoriesCoveringUnit(targetUnit, units);
   let turnaroundCostDisc = 0;
   let wearDisc = 0;
   let overheadDisc = 0;
@@ -291,18 +384,22 @@ export function getBuildingBonuses(units: PlacedUnit[]): BuildingBonuses {
   let turnaroundDaysReduction = 0;
   let exportPriceBonus = 0;
   let exportTonsFlat = 0;
+  let co2ScrubRate = 0;
+  let epaBuildDisc = 0;
 
-  // Track effective weighted stacks per building type to enforce per-building caps cleanly
+  const isTargetExport = (UNITS[targetUnit.type].exportCapacity ?? 0) > 0;
   const weightedByType: Partial<Record<UnitTypeId, number>> = {};
+
+  for (const acc of coveringAccessories) {
+    const b = UNITS[acc.type].buildingBonus;
+    if (!b) continue;
+    const potency = getBuildingBonusMultiplier(acc.level);
+    weightedByType[acc.type] = Math.min(b.maxStacks, (weightedByType[acc.type] ?? 0) + potency);
+  }
+
   for (const u of units) {
     const def = UNITS[u.type];
-    if (def.kind === 'building' && def.buildingBonus) {
-      const potency = getBuildingBonusMultiplier(u.level);
-      weightedByType[u.type] = Math.min(
-        def.buildingBonus.maxStacks,
-        (weightedByType[u.type] ?? 0) + potency
-      );
-    } else if (def.flaringReduction && u.status === 'RUNNING') {
+    if (def.flaringReduction && u.status === 'RUNNING') {
       flaringDisc += def.flaringReduction;
     }
   }
@@ -318,8 +415,10 @@ export function getBuildingBonuses(units: PlacedUnit[]): BuildingBonuses {
     if (b.turnaroundDaysFlat && stacks >= 1) {
       turnaroundDaysReduction = Math.max(turnaroundDaysReduction, b.turnaroundDaysFlat);
     }
-    if (b.exportPriceBonus) exportPriceBonus += b.exportPriceBonus * stacks;
-    if (b.exportTonsFlat) exportTonsFlat += b.exportTonsFlat * stacks;
+    if (isTargetExport && b.exportPriceBonus) exportPriceBonus += b.exportPriceBonus * stacks;
+    if (isTargetExport && b.exportTonsFlat) exportTonsFlat += b.exportTonsFlat * stacks;
+    if (b.co2ScrubRate) co2ScrubRate += b.co2ScrubRate * stacks;
+    if (b.epaBuildDisc) epaBuildDisc += b.epaBuildDisc * stacks;
   }
 
   return {
@@ -331,6 +430,130 @@ export function getBuildingBonuses(units: PlacedUnit[]): BuildingBonuses {
     turnaroundDaysReduction: Math.min(2, turnaroundDaysReduction),
     exportPriceBonus: Math.min(0.16, exportPriceBonus),
     exportTonsFlat: Math.min(150, Math.round(exportTonsFlat)),
+    co2ScrubRate: Math.round(co2ScrubRate * 10) / 10,
+    epaBuildDisc: Math.min(0.36, epaBuildDisc),
+    coveringAccessories,
+  };
+}
+
+/**
+ * Spatial-aware plant-wide aggregate of support building bonuses.
+ * Only accessories covering eligible units within their yellow radius contribute perks.
+ */
+export function getBuildingBonuses(units: PlacedUnit[]): BuildingBonuses {
+  let turnaroundCostDisc = 0;
+  let wearDisc = 0;
+  let overheadDisc = 0;
+  let expBoost = 0;
+  let flaringDisc = 0;
+  let turnaroundDaysReduction = 0;
+  let exportPriceBonus = 0;
+  let exportTonsFlat = 0;
+  let co2ScrubRate = 0;
+  let epaBuildDisc = 0;
+
+  const processUnits = units.filter((u) => UNITS[u.type].kind === 'process');
+  const runningProcessUnits = processUnits.filter((u) => u.status === 'RUNNING');
+  const activeExports = runningProcessUnits.filter((u) => (UNITS[u.type].exportCapacity ?? 0) > 0);
+  const totalProcessCount = Math.max(1, processUnits.length);
+  const totalRunningProcessCount = Math.max(1, runningProcessUnits.length);
+  const totalExportCap = activeExports.reduce((s, e) => s + getExportCapacityForUnit(e), 0);
+
+  // Track effective weighted stacks per building type (weighted by spatial coverage!)
+  const weightedProcessByType: Partial<Record<UnitTypeId, number>> = {};
+  const weightedRunningByType: Partial<Record<UnitTypeId, number>> = {};
+  const weightedExportByType: Partial<Record<UnitTypeId, number>> = {};
+  const activeFilterByType: Partial<Record<UnitTypeId, number>> = {};
+  const activeWeighbridgeByType: Partial<Record<UnitTypeId, number>> = {};
+
+  for (const u of units) {
+    const def = UNITS[u.type];
+    if (def.kind === 'building' && def.buildingBonus) {
+      const b = def.buildingBonus;
+      const potency = getBuildingBonusMultiplier(u.level);
+      const affected = getUnitsAffectedByAccessory(u, units);
+      const affectedProcess = affected.filter((t) => UNITS[t.type].kind === 'process');
+      const affectedRunningProcess = affectedProcess.filter((t) => t.status === 'RUNNING');
+      const affectedExports = affectedRunningProcess.filter(
+        (t) => (UNITS[t.type].exportCapacity ?? 0) > 0
+      );
+
+      if (affectedProcess.length > 0) {
+        const procCoverage = affectedProcess.length / totalProcessCount;
+        weightedProcessByType[u.type] = Math.min(
+          b.maxStacks,
+          (weightedProcessByType[u.type] ?? 0) + potency * procCoverage
+        );
+      }
+
+      if (affectedRunningProcess.length > 0) {
+        const runCoverage = affectedRunningProcess.length / totalRunningProcessCount;
+        weightedRunningByType[u.type] = Math.min(
+          b.maxStacks,
+          (weightedRunningByType[u.type] ?? 0) + potency * runCoverage
+        );
+        // Industrial Filters activate full scrubbing when covering at least one active process unit
+        if (b.co2ScrubRate || b.epaBuildDisc) {
+          activeFilterByType[u.type] = Math.min(
+            b.maxStacks,
+            (activeFilterByType[u.type] ?? 0) + potency
+          );
+        }
+      }
+
+      if (affectedExports.length > 0 && totalExportCap > 0) {
+        const coveredExpCap = affectedExports.reduce((s, e) => s + getExportCapacityForUnit(e), 0);
+        const expShare = coveredExpCap / totalExportCap;
+        weightedExportByType[u.type] = Math.min(
+          b.maxStacks,
+          (weightedExportByType[u.type] ?? 0) + potency * expShare
+        );
+        if (b.exportTonsFlat) {
+          activeWeighbridgeByType[u.type] = Math.min(
+            b.maxStacks,
+            (activeWeighbridgeByType[u.type] ?? 0) + potency
+          );
+        }
+      }
+    } else if (def.flaringReduction && u.status === 'RUNNING') {
+      flaringDisc += def.flaringReduction;
+    }
+  }
+
+  for (const typeId of Object.keys(UNITS) as UnitTypeId[]) {
+    const b = UNITS[typeId].buildingBonus;
+    if (!b) continue;
+    const procStacks = weightedProcessByType[typeId] ?? 0;
+    const runStacks = weightedRunningByType[typeId] ?? 0;
+    const expStacks = weightedExportByType[typeId] ?? 0;
+    const filterStacks = activeFilterByType[typeId] ?? 0;
+    const weighStacks = activeWeighbridgeByType[typeId] ?? 0;
+
+    if (b.turnaroundCostDisc && procStacks > 0) turnaroundCostDisc += b.turnaroundCostDisc * procStacks;
+    if (b.wearDisc && procStacks > 0) wearDisc += b.wearDisc * procStacks;
+    if (b.overheadDisc && procStacks > 0) overheadDisc += b.overheadDisc * procStacks;
+    if (b.expBoost && runStacks > 0) expBoost += b.expBoost * runStacks;
+    if (b.flaringDisc && runStacks > 0) flaringDisc += b.flaringDisc * runStacks;
+    if (b.turnaroundDaysFlat && procStacks > 0) {
+      turnaroundDaysReduction = Math.max(turnaroundDaysReduction, b.turnaroundDaysFlat);
+    }
+    if (b.exportPriceBonus && expStacks > 0) exportPriceBonus += b.exportPriceBonus * expStacks;
+    if (b.exportTonsFlat && weighStacks > 0) exportTonsFlat += b.exportTonsFlat * weighStacks;
+    if (b.co2ScrubRate && filterStacks > 0) co2ScrubRate += b.co2ScrubRate * filterStacks;
+    if (b.epaBuildDisc && filterStacks > 0) epaBuildDisc += b.epaBuildDisc * filterStacks;
+  }
+
+  return {
+    turnaroundCostDisc: Math.min(0.25, turnaroundCostDisc),
+    wearDisc: Math.min(0.28, wearDisc),
+    overheadDisc: Math.min(0.22, overheadDisc),
+    expBoost: Math.min(0.45, expBoost),
+    flaringDisc: Math.min(0.5, flaringDisc),
+    turnaroundDaysReduction: Math.min(2, turnaroundDaysReduction),
+    exportPriceBonus: Math.min(0.16, exportPriceBonus),
+    exportTonsFlat: Math.min(150, Math.round(exportTonsFlat)),
+    co2ScrubRate: Math.round(co2ScrubRate * 10) / 10,
+    epaBuildDisc: Math.min(0.36, epaBuildDisc),
   };
 }
 
@@ -352,6 +575,10 @@ export function createInitialIntradayLedger(): IntradayLedger {
   return {
     hour: 0,
     cashRemainder: 0,
+    expRemainder: 0,
+    expSettled: 0,
+    rpRemainder: 0,
+    rpSettled: 0,
     sales: 0,
     feedstockCost: 0,
     fixedOverhead: 0,
@@ -369,8 +596,14 @@ export function createInitialAchievementState(): AchievementState {
     maxEfficiencyStreak: 0,
     petrochemChainCompleted: false,
     marketCrashesSurvived: 0,
+    activeEventProfit: 0,
+    profitableMarketEventsHandled: 0,
     disastersContained: 0,
     redlineDays: 0,
+    redlineNoTurnaroundStreak: 0,
+    maxRedlineNoTurnaroundStreak: 0,
+    megaplexOptimizedStreak: 0,
+    maxMegaplexOptimizedStreak: 0,
     autoTurnaroundsTriggered: 0,
     cleanAuditStreak: 0,
     maxCleanAuditStreak: 0,
@@ -390,24 +623,63 @@ export function createInitialDisasterState(initialDelay = 10): DisasterState {
   };
 }
 
-export function getFireStationDisasterMods(units: PlacedUnit[]): {
+export function getFireStationDisasterMods(
+  units: PlacedUnit[],
+  targetUnit?: PlacedUnit
+): {
   stationCount: number;
   costMult: number;
   repairDays: number;
   graceBonusDays: number;
 } {
-  const stationCount = Math.min(3, units.filter((u) => u.type === 'fire_station').length);
+  const coveringStations = units.filter(
+    (u) => u.type === 'fire_station' && (!targetUnit || isUnitInAccessoryRadius(u, targetUnit))
+  );
+  const stationCount = Math.min(3, coveringStations.length);
   const costMult = Math.max(0.4, 1 - stationCount * 0.25);
   const repairDays = stationCount >= 1 ? 1 : 2;
   const graceBonusDays = Math.min(2, stationCount);
   return { stationCount, costMult, repairDays, graceBonusDays };
 }
 
+/**
+ * Free instant Emergency Shutdown (ESD) protocol on the incident-affected unit:
+ * immediately halts the affected unit, stops daily capital fines, stops tank stock leakage,
+ * and freezes escalation countdown until the player dispatches a repair crew.
+ */
+export function activateDisasterShutdown(state: GameState): GameState | null {
+  const active = state.disaster?.active;
+  if (!active || active.status !== 'ACTIVE') return null;
+
+  const units = state.units.map((u) =>
+    u.id === active.unitId && UNITS[u.type].kind === 'process'
+      ? {
+          ...u,
+          status: 'HALTED' as const,
+          lastEffectiveRate: 0,
+          lastLimitingReason: 'HALTED' as const,
+        }
+      : u
+  );
+
+  return {
+    ...state,
+    units,
+    disaster: {
+      ...state.disaster,
+      active: {
+        ...active,
+        status: 'SHUTDOWN',
+      },
+    },
+  };
+}
+
 export function dispatchDisasterRepair(
   state: GameState
 ): { nextState: GameState; cost: number } | null {
   const active = state.disaster?.active;
-  if (!active || active.status !== 'ACTIVE') return null;
+  if (!active || (active.status !== 'ACTIVE' && active.status !== 'SHUTDOWN')) return null;
 
   const cost = Math.max(0, Math.round(active.dispatchCost));
   const nextActive: ActiveDisaster = {
@@ -437,6 +709,15 @@ export function createInitialEpaState(): EpaComplianceState {
     auditCount: 0,
     criticalCount: 0,
     lastDailyDelta: 0,
+    dailyFossilCo2: 0,
+    dailyFlaringCo2: 0,
+    dailyAbatementCo2: 0,
+    dailyNetCo2: 0,
+    dailyQuotaCo2: EPA_BASE_QUOTA_CO2,
+    dailyOverageCo2: 0,
+    consecutiveOverQuotaDays: 0,
+    lastDailyOverageFine: 0,
+    fineEscalationMult: 1,
   };
 }
 
@@ -571,7 +852,10 @@ export function getEpaCleanDecayRate(
       continue;
     }
     if (u.status !== 'RUNNING') continue;
-    if (u.type === 'ccus_emethanol') {
+    const def = UNITS[u.type];
+    if (def.epaDecayBonus) {
+      greenDecay += def.epaDecayBonus * (def.supportsLoadSlider ? u.operatingLoad : 1);
+    } else if (u.type === 'ccus_emethanol') {
       greenDecay += 5;
     } else if (u.type === 'h2_fuel_cell') {
       greenDecay += 4;
@@ -587,10 +871,141 @@ export function getEpaCleanDecayRate(
   const treeDecay = Math.min(3, treeCount * 0.5);
   return {
     baseDecay,
-    greenDecay,
+    greenDecay: Math.round(greenDecay * 10) / 10,
     treeDecay,
     researchDecay,
-    totalDecay: baseDecay + greenDecay + treeDecay + researchDecay,
+    totalDecay: Math.round((baseDecay + greenDecay + treeDecay + researchDecay) * 10) / 10,
+  };
+}
+
+export interface PlantEmissionsSummary {
+  dailyFossilCo2: number;
+  dailyFlaringCo2: number;
+  dailyAbatementCo2: number;
+  dailyNetCo2: number;
+  dailyQuotaCo2: number;
+  dailyOverageCo2: number;
+  overageFineDisc: number;
+  fineEscalationMult: number;
+  projectedOverageFine: number;
+}
+
+export function evaluatePlantEmissions(params: {
+  units: PlacedUnit[];
+  level: number;
+  research?: ResearchState;
+  throttleFactor: number;
+  flaredTons: number;
+  esdPreventsFlaring: boolean;
+  fossilConsumed: { crude_oil: number; natural_gas: number; fuel_gas: number };
+  activeDisaster: ActiveDisaster | null;
+  consecutiveOverQuotaDays: number;
+}): PlantEmissionsSummary {
+  const {
+    units,
+    level,
+    research,
+    throttleFactor,
+    flaredTons,
+    esdPreventsFlaring,
+    fossilConsumed,
+    activeDisaster,
+    consecutiveOverQuotaDays,
+  } = params;
+
+  const dailyFossilCo2 =
+    Math.round(
+      (fossilConsumed.crude_oil * 0.55 +
+        fossilConsumed.natural_gas * 1.2 +
+        fossilConsumed.fuel_gas * 1.4) *
+        10
+    ) / 10;
+
+  const fireCo2 =
+    activeDisaster && activeDisaster.status === 'ACTIVE' && activeDisaster.kind === 'mini_fire'
+      ? 25
+      : 0;
+  const dailyFlaringCo2 =
+    Math.round(((esdPreventsFlaring ? 0 : flaredTons * 3.0) + fireCo2) * 10) / 10;
+
+  const bBonuses = getBuildingBonuses(units);
+  const rBonuses = getResearchBonuses(research);
+
+  let abatement = bBonuses.co2ScrubRate + rBonuses.epaDecayBonus * 12;
+  let overageFineDisc = 0;
+  let greenQuotaBonus = 0;
+  let treeCount = 0;
+
+  for (const u of units) {
+    if (u.type === 'buffer_trees') {
+      treeCount += 1;
+      continue;
+    }
+    if (u.status !== 'RUNNING') continue;
+    const def = UNITS[u.type];
+    if (def.co2ScrubRate) {
+      const rate =
+        def.co2ScrubRate *
+        (def.supportsLoadSlider ? u.operatingLoad : 1) *
+        getUnitOutputMultiplier(u.level) *
+        throttleFactor;
+      abatement += rate;
+      greenQuotaBonus += 12;
+    }
+    if (def.overageFineDisc) {
+      overageFineDisc += def.overageFineDisc;
+    }
+    if (u.type === 'ccus_emethanol') {
+      abatement += 45 * throttleFactor;
+      greenQuotaBonus += 15;
+    } else if (u.type === 'electrolyzer' || u.type === 'saf_plant' || u.type === 'clean_core') {
+      abatement += 18 * throttleFactor;
+      greenQuotaBonus += 10;
+    } else if (u.type === 'h2_fuel_cell' || u.type === 'solar_grid') {
+      abatement += 15 * throttleFactor;
+      greenQuotaBonus += 10;
+    }
+  }
+
+  abatement += Math.min(32, treeCount * 4);
+  greenQuotaBonus = Math.min(80, greenQuotaBonus + treeCount * 2);
+  overageFineDisc = Math.min(0.6, overageFineDisc);
+
+  const dailyAbatementCo2 = Math.round(abatement * 10) / 10;
+  const dailyQuotaCo2 = Math.round(
+    EPA_BASE_QUOTA_CO2 + level * EPA_QUOTA_PER_LEVEL + greenQuotaBonus
+  );
+  const dailyNetCo2 = Math.max(
+    0,
+    Math.round((dailyFossilCo2 + dailyFlaringCo2 - dailyAbatementCo2) * 10) / 10
+  );
+  const dailyOverageCo2 = Math.max(0, Math.round((dailyNetCo2 - dailyQuotaCo2) * 10) / 10);
+
+  const fineEscalationMult =
+    dailyOverageCo2 > 0.05
+      ? Math.min(
+          EPA_MAX_ESCALATION_MULT,
+          Math.round((1 + Math.max(0, consecutiveOverQuotaDays) * EPA_ESCALATION_STEP) * 100) / 100
+        )
+      : 1;
+
+  const projectedOverageFine =
+    dailyOverageCo2 > 0.05
+      ? Math.round(
+          dailyOverageCo2 * EPA_OVERAGE_FINE_PER_TON * fineEscalationMult * (1 - overageFineDisc)
+        )
+      : 0;
+
+  return {
+    dailyFossilCo2,
+    dailyFlaringCo2,
+    dailyAbatementCo2,
+    dailyNetCo2,
+    dailyQuotaCo2,
+    dailyOverageCo2,
+    overageFineDisc,
+    fineEscalationMult,
+    projectedOverageFine,
   };
 }
 
@@ -695,7 +1110,10 @@ export function getPlantPerks(
     exportPriceMult: 1 + buildingBonuses.exportPriceBonus + researchBonuses.exportPriceBonus,
     exportTonsFlat: buildingBonuses.exportTonsFlat,
     flaringMult: Math.max(0.15, 1 - buildingBonuses.flaringDisc - researchBonuses.flaringDisc),
-    epaFlareBuildMult: researchBonuses.epaFlareBuildMult,
+    epaFlareBuildMult: Math.max(
+      0.3,
+      researchBonuses.epaFlareBuildMult * (1 - buildingBonuses.epaBuildDisc)
+    ),
     expMult: 1 + buildingBonuses.expBoost,
     yieldMult: researchBonuses.yieldMult,
     pipeSpeedMult: researchBonuses.pipeSpeedMult,
@@ -758,9 +1176,79 @@ export function getNextLandExpansionInfo(state: GameState): LandExpansionInfo {
   };
 }
 
-export function getUnitTurnaroundCost(state: GameState, unitType: UnitTypeId): number {
-  const perks = getPlantPerks(state);
-  return Math.round(UNITS[unitType].capEx * TURNAROUND_COST_RATIO * perks.turnaroundCostMult);
+export interface LocalUnitPerks {
+  overheadMult: number;
+  wearMult: number;
+  turnaroundCostMult: number;
+  turnaroundDays: number;
+  exportTonsFlat: number;
+  exportPriceMult: number;
+  flaringMult: number;
+  localBonuses: BuildingBonuses;
+  coveringAccessories: PlacedUnit[];
+}
+
+export function getLocalUnitPerks(
+  state: Pick<GameState, 'exp' | 'lockDownstream' | 'units'> & {
+    gridSize?: number;
+    research?: ResearchState;
+  },
+  targetUnit: PlacedUnit
+): LocalUnitPerks {
+  const { level } = getExpLevelInfo(state.exp);
+  let lvlOverheadDisc = 0;
+  let lvlWearDisc = 0;
+  let lvlTurnaroundDisc = 0;
+  for (let i = 0; i < level; i++) {
+    const mk = LEVEL_TABLE[i].masteryKind;
+    if (mk === 'overhead') lvlOverheadDisc += 0.01;
+    else if (mk === 'wear') lvlWearDisc += 0.01;
+    else if (mk === 'turnaround') lvlTurnaroundDisc += 0.01;
+  }
+  lvlOverheadDisc = Math.min(0.18, lvlOverheadDisc);
+  lvlWearDisc = Math.min(0.18, lvlWearDisc);
+  lvlTurnaroundDisc = Math.min(0.18, lvlTurnaroundDisc);
+
+  const researchBonuses = getResearchBonuses(state.research);
+  const local = getLocalBuildingBonusesForUnit(targetUnit, state.units);
+
+  return {
+    overheadMult: Math.max(
+      0.45,
+      1 - lvlOverheadDisc - local.overheadDisc - researchBonuses.overheadDisc
+    ),
+    wearMult: Math.max(0.28, 1 - lvlWearDisc - local.wearDisc - researchBonuses.wearDisc),
+    turnaroundCostMult: Math.max(
+      0.35,
+      1 - lvlTurnaroundDisc - local.turnaroundCostDisc - researchBonuses.turnaroundCostDisc
+    ),
+    turnaroundDays: Math.max(
+      1,
+      TURNAROUND_DAYS - local.turnaroundDaysReduction - researchBonuses.turnaroundDaysReduction
+    ),
+    exportTonsFlat: local.exportTonsFlat,
+    exportPriceMult: 1 + local.exportPriceBonus + researchBonuses.exportPriceBonus,
+    flaringMult: Math.max(0.15, 1 - local.flaringDisc - researchBonuses.flaringDisc),
+    localBonuses: local,
+    coveringAccessories: local.coveringAccessories,
+  };
+}
+
+export function getUnitTurnaroundCost(
+  state: GameState,
+  unitType: UnitTypeId,
+  targetUnit?: PlacedUnit
+): number {
+  const mult = targetUnit
+    ? getLocalUnitPerks(state, targetUnit).turnaroundCostMult
+    : getPlantPerks(state).turnaroundCostMult;
+  return Math.round(UNITS[unitType].capEx * TURNAROUND_COST_RATIO * mult);
+}
+
+export function getUnitTurnaroundDays(state: GameState, targetUnit?: PlacedUnit): number {
+  return targetUnit
+    ? getLocalUnitPerks(state, targetUnit).turnaroundDays
+    : getPlantPerks(state).turnaroundDays;
 }
 
 // === OPERATING LOAD & WEAR CURVES ===
@@ -992,6 +1480,7 @@ export function createEmptySandboxState(): GameState {
     intraday: createInitialIntradayLedger(),
     negativeCashDays: 0,
     seenMilestoneTutorials: [],
+    activeBuildingSkin: 'industrial_steel',
   };
 }
 
@@ -1058,6 +1547,7 @@ export function createStarterPlantState(): GameState {
     seenMilestoneTutorials: getMilestoneTutorialsUpToLevel(
       getExpLevelInfo(STARTER_PLANT_START_EXP).level
     ),
+    activeBuildingSkin: 'industrial_steel',
   };
 }
 
@@ -1246,8 +1736,8 @@ export function initiateUnitTurnaround(state: GameState, unitId: string): GameSt
   if (!unit || UNITS[unit.type].kind !== 'process') return null;
   if (unit.status === 'TURNAROUND_IN_PROGRESS' || unit.condition >= 99.5) return null;
 
-  const perks = getPlantPerks(state);
-  const cost = getUnitTurnaroundCost(state, unit.type);
+  const cost = getUnitTurnaroundCost(state, unit.type, unit);
+  const taDays = getUnitTurnaroundDays(state, unit);
   if (state.cash < cost) return null;
 
   const units = state.units.map((u) =>
@@ -1255,7 +1745,7 @@ export function initiateUnitTurnaround(state: GameState, unitId: string): GameSt
       ? {
           ...u,
           status: 'TURNAROUND_IN_PROGRESS' as const,
-          turnaroundDaysLeft: perks.turnaroundDays,
+          turnaroundDaysLeft: taDays,
           lastEffectiveRate: 0,
           lastLimitingReason: 'TURNAROUND' as const,
         }
@@ -1271,13 +1761,13 @@ export function initiateUnitTurnaround(state: GameState, unitId: string): GameSt
       ...state.cumulative,
       totalTurnaround: state.cumulative.totalTurnaround + cost,
     },
-    achievements:
-      unit.type === 'poly'
-        ? {
-            ...state.achievements,
-            hdpeNoTurnaroundTons: 0,
-          }
-        : state.achievements,
+    achievements: {
+      ...state.achievements,
+      redlineNoTurnaroundStreak: 0,
+      megaplexOptimizedStreak: 0,
+      hdpeNoTurnaroundTons:
+        unit.type === 'poly' ? 0 : state.achievements.hdpeNoTurnaroundTons,
+    },
   };
 }
 
@@ -1300,13 +1790,55 @@ export function canStartResearch(
   return { ok: true };
 }
 
+export function getTankStockForCommodity(
+  units: PlacedUnit[],
+  commodity: CommodityId
+): number {
+  let total = 0;
+  for (const u of units) {
+    if (u.type === 'tank' && u.tankCommodity === commodity && u.tankStored > 0) {
+      total += u.tankStored;
+    }
+  }
+  return Math.round(total * 10) / 10;
+}
+
+export function isSkinUnlocked(state: GameState, skinId: BuildingSkinId): boolean {
+  const def = BUILDING_SKINS[skinId];
+  if (!def) return false;
+  if (!def.unlockAchievement) return true;
+  return Boolean(state.achievements.unlocked[def.unlockAchievement]);
+}
+
 export function startResearch(state: GameState, techId: ResearchId): GameState | null {
   const check = canStartResearch(state, techId);
   if (!check.ok) return null;
   const tech = RESEARCH_TECHS[techId];
+  const reqAmount = tech.productCost?.amount ?? 0;
+  const reqCommodity = tech.productCost?.commodity ?? null;
+
+  let delivered = 0;
+  let units = state.units;
+  if (reqCommodity && reqAmount > 0) {
+    let remaining = reqAmount;
+    units = state.units.map((u) => {
+      if (remaining > 0.001 && u.type === 'tank' && u.tankCommodity === reqCommodity && u.tankStored > 0) {
+        const take = Math.min(u.tankStored, remaining);
+        remaining -= take;
+        delivered += take;
+        return {
+          ...u,
+          tankStored: Math.max(0, Math.round((u.tankStored - take) * 10) / 10),
+        };
+      }
+      return u;
+    });
+  }
+
   return {
     ...state,
     cash: state.cash - tech.cost,
+    units,
     research: {
       ...state.research,
       points: Math.max(0, state.research.points - tech.rpCost),
@@ -1314,6 +1846,8 @@ export function startResearch(state: GameState, techId: ResearchId): GameState |
         id: techId,
         progressDays: 0,
         totalDays: tech.durationDays,
+        productDelivered: Math.round(delivered * 10) / 10,
+        productRequired: reqAmount,
       },
     },
     cumulative: {
@@ -1355,8 +1889,16 @@ export function countActivePetrochemChainStages(units: PlacedUnit[]): number {
   const isActive = (u: PlacedUnit) => u.status === 'RUNNING' && u.lastEffectiveRate > 0.05;
   let stages = 0;
   if (units.some((u) => u.type === 'intake' && isActive(u))) stages += 1;
-  if (units.some((u) => u.type === 'cdu' && isActive(u))) stages += 1;
-  if (units.some((u) => (u.type === 'cracker' || u.type === 'he_cracker') && isActive(u))) {
+  if (units.some((u) => (u.type === 'cdu' || u.type === 'adv_distillation') && isActive(u))) {
+    stages += 1;
+  }
+  if (
+    units.some(
+      (u) =>
+        (u.type === 'cracker' || u.type === 'he_cracker' || u.type === 'heavy_cracker') &&
+        isActive(u)
+    )
+  ) {
     stages += 1;
   }
   if (units.some((u) => u.type === 'poly' && isActive(u))) stages += 1;
@@ -1408,6 +1950,9 @@ export function getAchievementProgress(
     case 'survive_market_crash':
       current = state.achievements.marketCrashesSurvived;
       break;
+    case 'market_event_master':
+      current = state.achievements.profitableMarketEventsHandled;
+      break;
     case 'crisis_responder':
       current = Math.max(
         state.achievements.disastersContained,
@@ -1442,7 +1987,16 @@ export function getAchievementProgress(
       current = state.achievements.redlineDays > 0 ? 1 : 0;
       break;
     case 'sustained_redline':
-      current = state.achievements.redlineDays;
+      current = Math.max(
+        state.achievements.redlineNoTurnaroundStreak,
+        state.achievements.maxRedlineNoTurnaroundStreak
+      );
+      break;
+    case 'megaplex_50d_no_ta':
+      current = Math.max(
+        state.achievements.megaplexOptimizedStreak,
+        state.achievements.maxMegaplexOptimizedStreak
+      );
       break;
     case 'exporter_10k':
     case 'exporter_100k':
@@ -1457,7 +2011,9 @@ export function getAchievementProgress(
           u.type === 'electrolyzer' ||
           u.type === 'ccus_emethanol' ||
           u.type === 'saf_plant' ||
-          u.type === 'h2_fuel_cell'
+          u.type === 'h2_fuel_cell' ||
+          u.type === 'carbon_scrubber' ||
+          u.type === 'carbon_capture_module'
       )
         ? 1
         : 0;
@@ -1550,6 +2106,7 @@ export function evaluateAchievements(state: GameState): {
 const PROCESS_EXECUTION_ORDER: UnitTypeId[] = [
   // Primary feedstock crackers & reformers
   'cdu',
+  'adv_distillation',
   'fcc',
   'hcu',
   'smr',
@@ -1558,6 +2115,7 @@ const PROCESS_EXECUTION_ORDER: UnitTypeId[] = [
   // Secondary conversions
   'cracker',
   'he_cracker',
+  'heavy_cracker',
   'dcc_unit',
   'reformer',
   'hdt',
@@ -1573,18 +2131,40 @@ const PROCESS_EXECUTION_ORDER: UnitTypeId[] = [
   'saf_plant',
 ];
 
+export interface UnitHourlyEarnings {
+  cashPerHour: number;
+  expPerHour: number;
+  rpPerHour: number;
+  exportedTonsPerHour: number;
+}
+
+export interface HourlyUnitPopup {
+  unitId: string;
+  cashDelta: number;
+  expDelta: number;
+  rpDelta: number;
+}
+
 export interface LiveOperatingFlow {
   dailySales: number;
   dailyFeedstockCost: number;
   dailyFixedOverhead: number;
   dailyFlaringPenalty: number;
   dailyOperatingNet: number;
+  dailyExportedTons: number;
+  dailyOperatingExp: number;
+  dailyRp: number;
   hourlySales: number;
   hourlyFeedstockCost: number;
   hourlyFixedOverhead: number;
   hourlyFlaringPenalty: number;
   hourlyNet: number;
+  hourlyExportedTons: number;
+  hourlyExp: number;
+  hourlyRp: number;
+  unitHourlyEarnings: Record<string, UnitHourlyEarnings>;
   utilities: GameState['utilities'];
+  emissions: PlantEmissionsSummary;
 }
 
 /**
@@ -1599,7 +2179,11 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
 
   let fixedOverhead = 0;
   for (const u of units) {
-    fixedOverhead += UNITS[u.type].fixedOverhead * perks.overheadMult;
+    const unitOverheadMult =
+      UNITS[u.type].kind === 'process'
+        ? getLocalUnitPerks(state, u).overheadMult
+        : Math.max(0.45, 1 - perks.researchBonuses.overheadDisc);
+    fixedOverhead += UNITS[u.type].fixedOverhead * unitOverheadMult;
   }
 
   const activeProcessUnits = units.filter(
@@ -1644,8 +2228,8 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
     cwRequired += def.cwReq * mult * lvUtilScale * perks.cwReqMult;
   }
 
-  // Cooling Water Pump Failure disaster cuts plant-wide CW supply by 45% while uncontained
-  if (activeDisaster && activeDisaster.kind === 'cw_pump_failure') {
+  // Cooling Water Pump Failure disaster cuts plant-wide CW supply while ACTIVE or REPAIRING (0 penalty if safely SHUTDOWN)
+  if (activeDisaster && activeDisaster.kind === 'cw_pump_failure' && activeDisaster.status !== 'SHUTDOWN') {
     cwSupplied *= activeDisaster.status === 'ACTIVE' ? 0.55 : 0.85;
   }
 
@@ -1663,6 +2247,7 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
   }
 
   let feedstockCost = 0;
+  const fossilConsumed = { crude_oil: 0, natural_gas: 0, fuel_gas: 0 };
   const activeTanks = activeProcessUnits.filter((u) => u.type === 'tank');
 
   const peekAvailable = (commodity: CommodityId): number => {
@@ -1736,10 +2321,12 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
           const qty = inp.amount * actualRate;
           if (inp.commodity === 'crude_oil' || inp.commodity === 'natural_gas') {
             feedstockCost += qty * (prices[inp.commodity] ?? COMMODITIES[inp.commodity].basePrice);
+            fossilConsumed[inp.commodity] += qty;
           } else if (inp.commodity === 'fuel_gas' && def.requiresIntake) {
             const internal = drawIntermediate('fuel_gas', qty);
             const purchased = Math.max(0, qty - internal);
             feedstockCost += purchased * (prices.fuel_gas ?? COMMODITIES.fuel_gas.basePrice);
+            fossilConsumed.fuel_gas += qty;
           } else {
             drawIntermediate(inp.commodity, qty);
           }
@@ -1754,8 +2341,10 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
   if (utilityFuelDemand > 0) {
     const internalFuel = drawIntermediate('fuel_gas', utilityFuelDemand);
     const shortfall = Math.max(0, utilityFuelDemand - internalFuel);
+    fossilConsumed.fuel_gas += internalFuel;
     if (shortfall > 0) {
       feedstockCost += shortfall * (prices.natural_gas ?? COMMODITIES.natural_gas.basePrice);
+      fossilConsumed.natural_gas += shortfall;
     }
   }
 
@@ -1778,6 +2367,7 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
       : 0;
 
   let sales = 0;
+  let exportedTons = 0;
   let flaredTons = 0;
 
   const sellableOrder = COMMODITY_ORDER.filter((c) => !COMMODITIES[c].isFeedstockOnly);
@@ -1819,6 +2409,7 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
       remainingExportCapacity -= sold;
       dailyOut -= sold;
       sales += sold * unitPrice;
+      exportedTons += sold;
     }
 
     for (const t of releaseTanks) {
@@ -1827,6 +2418,7 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
         t.tankStored -= soldFromTank;
         remainingExportCapacity -= soldFromTank;
         sales += soldFromTank * unitPrice;
+        exportedTons += soldFromTank;
       }
     }
 
@@ -1850,17 +2442,104 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
     : flaredTons * FLARING_PENALTY_PER_TON * perks.flaringMult;
   const dailyOperatingNet = sales - feedstockCost - fixedOverhead - flaringPenalty;
 
+  const dailyExportExp = (exportedTons / EXP_REWARDS.tonsPerExp) * perks.expMult;
+  const dailyProfitExp = dailyOperatingNet > 0 ? EXP_REWARDS.profitableDay * perks.expMult : 0;
+  const dailyOperatingExp = dailyExportExp + dailyProfitExp;
+  const hourlySales = sales / 24;
+  const hourlyExportedTons = exportedTons / 24;
+  const hourlyExp = dailyOperatingExp / 24;
+  const dailyRp = perks.dailyResearchPoints;
+  const hourlyRp = dailyRp / 24;
+
+  // Per-unit real-time hourly earnings attribution
+  const unitHourlyEarnings: Record<string, UnitHourlyEarnings> = {};
+
+  if (activeExports.length > 0) {
+    const capDenom = Math.max(1, baseExportCap);
+    for (const e of activeExports) {
+      const share = getExportCapacityForUnit(e) / capDenom;
+      unitHourlyEarnings[e.id] = {
+        cashPerHour: hourlySales * share,
+        expPerHour: hourlyExp * share,
+        rpPerHour: 0,
+        exportedTonsPerHour: hourlyExportedTons * share,
+      };
+    }
+  }
+
+  const baseUnboostedHourlyExp = perks.expMult > 0 ? hourlyExp / perks.expMult : 0;
+  const baseUnboostedHourlySales = perks.exportPriceMult > 0 ? hourlySales / perks.exportPriceMult : 0;
+
+  const totalRunningProcCount = Math.max(1, activeProcessUnits.length);
+  const totalActiveExportCap = Math.max(1, baseExportCap);
+
+  for (const u of state.units) {
+    const def = UNITS[u.type];
+    if (def.kind !== 'building') continue;
+    const lv = Math.max(1, u.level || 1);
+    const lvFactor = 1 + (lv - 1) * 0.2;
+    let rpPerHour = 0;
+    if (u.type === 'research_lab') {
+      rpPerHour = (RESEARCH_LAB_BASE_RP_PER_DAY * lvFactor) / 24;
+    } else if (u.type === 'rd_center') {
+      rpPerHour = (RD_CENTER_BASE_RP_PER_DAY * lvFactor) / 24;
+    }
+    const affected = getUnitsAffectedByAccessory(u, state.units);
+    const coveredRunProc = affected.filter(
+      (t) => UNITS[t.type].kind === 'process' && t.status === 'RUNNING'
+    );
+    const coveredExports = coveredRunProc.filter((t) => (UNITS[t.type].exportCapacity ?? 0) > 0);
+    const procCovRatio = coveredRunProc.length / totalRunningProcCount;
+    const expCovShare =
+      activeExports.length > 0
+        ? coveredExports.reduce((s, e) => s + getExportCapacityForUnit(e), 0) / totalActiveExportCap
+        : 0;
+
+    const bMult = getBuildingBonusMultiplier(lv);
+    const expBoostShare = (def.buildingBonus?.expBoost ?? 0) * bMult * procCovRatio;
+    const priceBonusShare = (def.buildingBonus?.exportPriceBonus ?? 0) * bMult * expCovShare;
+    const expPerHour = baseUnboostedHourlyExp * expBoostShare;
+    const cashPerHour = baseUnboostedHourlySales * priceBonusShare;
+    if (rpPerHour > 0 || expPerHour > 0 || cashPerHour > 0) {
+      unitHourlyEarnings[u.id] = {
+        cashPerHour,
+        expPerHour,
+        rpPerHour,
+        exportedTonsPerHour: 0,
+      };
+    }
+  }
+
+  const emissions = evaluatePlantEmissions({
+    units,
+    level: perks.level,
+    research: state.research,
+    throttleFactor,
+    flaredTons,
+    esdPreventsFlaring: esdStopsFlaring,
+    fossilConsumed,
+    activeDisaster,
+    consecutiveOverQuotaDays: state.epa?.consecutiveOverQuotaDays ?? 0,
+  });
+
   return {
     dailySales: sales,
     dailyFeedstockCost: feedstockCost,
     dailyFixedOverhead: fixedOverhead,
     dailyFlaringPenalty: flaringPenalty,
     dailyOperatingNet,
-    hourlySales: sales / 24,
+    dailyExportedTons: exportedTons,
+    dailyOperatingExp,
+    dailyRp,
+    hourlySales,
     hourlyFeedstockCost: feedstockCost / 24,
     hourlyFixedOverhead: fixedOverhead / 24,
     hourlyFlaringPenalty: flaringPenalty / 24,
     hourlyNet: dailyOperatingNet / 24,
+    hourlyExportedTons,
+    hourlyExp,
+    hourlyRp,
+    unitHourlyEarnings,
     utilities: {
       steamSupplied: Math.round(steamSupplied),
       steamRequired: Math.round(steamRequired),
@@ -1870,35 +2549,162 @@ export function evaluateCurrentDailyOperatingFlow(state: GameState): LiveOperati
       cwRequired: Math.round(cwRequired),
       throttleFactor,
     },
+    emissions,
   };
 }
 
+function buildHourlyUnitPopups(
+  units: PlacedUnit[],
+  unitHourlyEarnings: Record<string, UnitHourlyEarnings>,
+  settledExpDelta: number,
+  settledRpDelta: number,
+  hourSeed: number
+): HourlyUnitPopup[] {
+  const popups: HourlyUnitPopup[] = [];
+
+  // 1. Export Terminals (Cash + EXP)
+  const activeExports = units.filter(
+    (u) => UNITS[u.type].kind === 'process' && u.status === 'RUNNING' && (UNITS[u.type].exportCapacity ?? 0) > 0
+  );
+  if (activeExports.length > 0) {
+    const weights = activeExports.map((e) => getExportCapacityForUnit(e));
+    const totalWeight = weights.reduce((s, w) => s + w, 0) || 1;
+    let remainingExp = Math.max(0, Math.round(settledExpDelta));
+    const expAlloc = new Array<number>(activeExports.length).fill(0);
+    if (remainingExp > 0) {
+      if (remainingExp < activeExports.length) {
+        // Rotate integer EXP pulses across terminals hour by hour so each active terminal flashes
+        for (let i = 0; i < remainingExp; i++) {
+          expAlloc[(hourSeed + i) % activeExports.length] += 1;
+        }
+      } else {
+        for (let i = 0; i < activeExports.length; i++) {
+          const share = i === activeExports.length - 1
+            ? remainingExp
+            : Math.min(remainingExp, Math.round((settledExpDelta * weights[i]) / totalWeight));
+          expAlloc[i] = share;
+          remainingExp -= share;
+        }
+      }
+    }
+
+    for (let i = 0; i < activeExports.length; i++) {
+      const e = activeExports[i];
+      const ue = unitHourlyEarnings[e.id];
+      const cashDelta = ue ? Math.round(ue.cashPerHour) : 0;
+      const expDelta = expAlloc[i];
+      if (cashDelta > 0 || expDelta > 0) {
+        popups.push({ unitId: e.id, cashDelta, expDelta, rpDelta: 0 });
+      }
+    }
+  }
+
+  // 2. Research Labs & R&D Centers (RP)
+  const labs = units.filter((u) => u.type === 'research_lab' || u.type === 'rd_center');
+  if (labs.length > 0 && settledRpDelta > 0) {
+    const weights = labs.map((u) => unitHourlyEarnings[u.id]?.rpPerHour ?? 1);
+    const totalWeight = weights.reduce((s, w) => s + w, 0) || 1;
+    let remainingRp = Math.max(0, Math.round(settledRpDelta));
+    const rpAlloc = new Array<number>(labs.length).fill(0);
+    if (remainingRp < labs.length) {
+      for (let i = 0; i < remainingRp; i++) {
+        rpAlloc[(hourSeed + i) % labs.length] += 1;
+      }
+    } else {
+      for (let i = 0; i < labs.length; i++) {
+        const share = i === labs.length - 1
+          ? remainingRp
+          : Math.min(remainingRp, Math.round((settledRpDelta * weights[i]) / totalWeight));
+        rpAlloc[i] = share;
+        remainingRp -= share;
+      }
+    }
+
+    for (let i = 0; i < labs.length; i++) {
+      if (rpAlloc[i] > 0) {
+        popups.push({ unitId: labs[i].id, cashDelta: 0, expDelta: 0, rpDelta: rpAlloc[i] });
+      }
+    }
+  }
+
+  return popups;
+}
+
 /**
- * Settles 1/24 of the plant's current input/output cashflow on hours 01:00..23:00.
- * Daily systems (tanks, wear, R&D, EPA, EXP, market, bankruptcy) remain at 24:00.
+ * Settles 1/24 of the plant's current input/output cashflow, EXP, and Research Points
+ * on hours 01:00..23:00. Discrete daily systems (tanks, wear, R&D days, EPA, market, bankruptcy)
+ * reconcile cleanly at 24:00 without double-counting.
  */
 export function simulateOneHour(state: GameState): {
   nextState: GameState;
   cashDelta: number;
   hourlyNet: number;
+  expDelta: number;
+  rpDelta: number;
+  unitPopups: HourlyUnitPopup[];
+  leveledUpTo: number | null;
+  newlyUnlocked: UnitTypeId[];
+  newlyUnlockedPermit: LandPermitDef | null;
+  cashGrant: number;
 } {
   const flow = evaluateCurrentDailyOperatingFlow(state);
-  const rawNext = state.intraday.cashRemainder + flow.hourlyNet;
-  const cashDelta = rawNext >= 0 ? Math.floor(rawNext) : Math.ceil(rawNext);
-  const nextRemainder = rawNext - cashDelta;
-  const nextCash = state.cash + cashDelta;
+  const nextHour = Math.min(23, state.intraday.hour + 1);
+
+  const rawCashNext = (state.intraday.cashRemainder ?? 0) + flow.hourlyNet;
+  const cashDelta = rawCashNext >= 0 ? Math.floor(rawCashNext) : Math.ceil(rawCashNext);
+  const nextCashRemainder = rawCashNext - cashDelta;
+
+  const rawExpNext = (state.intraday.expRemainder ?? 0) + flow.hourlyExp;
+  const expDelta = Math.max(0, Math.floor(rawExpNext));
+  const nextExpRemainder = rawExpNext - expDelta;
+  const nextExp = state.exp + expDelta;
+
+  const rawRpNext = (state.intraday.rpRemainder ?? 0) + flow.hourlyRp;
+  const rpDelta = Math.max(0, Math.floor(rawRpNext));
+  const nextRpRemainder = rawRpNext - rpDelta;
+
+  const cashGrant = expDelta > 0 ? getCashGrantsBetweenExp(state.exp, nextExp) : 0;
+  const leveledUpTo = expDelta > 0 ? getLevelUpNumber(state.exp, nextExp) : null;
+  const newlyUnlocked =
+    expDelta > 0 ? getNewlyUnlockedUnits(state.exp, nextExp, state.lockDownstream) : [];
+  const newlyUnlockedPermit =
+    expDelta > 0 ? getNewlyUnlockedLandPermit(state.exp, nextExp) : null;
+
+  const nextCash = state.cash + cashDelta + cashGrant;
+  const nextResearch: ResearchState =
+    rpDelta > 0
+      ? {
+          ...state.research,
+          points: state.research.points + rpDelta,
+          totalPointsEarned: state.research.totalPointsEarned + rpDelta,
+        }
+      : state.research;
+
+  const unitPopups = buildHourlyUnitPopups(
+    state.units,
+    flow.unitHourlyEarnings,
+    expDelta,
+    rpDelta,
+    nextHour + state.day * 24
+  );
 
   const nextState: GameState = {
     ...state,
     cash: nextCash,
+    exp: nextExp,
+    research: nextResearch,
     utilities: flow.utilities,
     cumulative: {
       ...state.cumulative,
       peakCash: Math.max(state.cumulative.peakCash, nextCash),
     },
     intraday: {
-      hour: Math.min(23, state.intraday.hour + 1),
-      cashRemainder: nextRemainder,
+      hour: nextHour,
+      cashRemainder: nextCashRemainder,
+      expRemainder: nextExpRemainder,
+      expSettled: (state.intraday.expSettled ?? 0) + expDelta,
+      rpRemainder: nextRpRemainder,
+      rpSettled: (state.intraday.rpSettled ?? 0) + rpDelta,
       sales: state.intraday.sales + flow.hourlySales,
       feedstockCost: state.intraday.feedstockCost + flow.hourlyFeedstockCost,
       fixedOverhead: state.intraday.fixedOverhead + flow.hourlyFixedOverhead,
@@ -1911,6 +2717,13 @@ export function simulateOneHour(state: GameState): {
     nextState,
     cashDelta,
     hourlyNet: flow.hourlyNet,
+    expDelta,
+    rpDelta,
+    unitPopups,
+    leveledUpTo,
+    newlyUnlocked,
+    newlyUnlockedPermit,
+    cashGrant,
   };
 }
 
@@ -1924,6 +2737,7 @@ export interface DisasterTickEvent {
   disasterKind: DisasterKind;
   unitId: string;
   fine?: number;
+  stockLostTons?: number;
 }
 
 export interface TickEvents {
@@ -1932,6 +2746,7 @@ export interface TickEvents {
   newHardTurnaround: boolean;
   bankrupt: boolean;
   exportPopups: Array<{ unitId: string; amount: number }>;
+  unitPopups: HourlyUnitPopup[];
   expGained: number;
   newlyUnlocked: UnitTypeId[];
   newlyUnlockedPermit: LandPermitDef | null;
@@ -1947,27 +2762,36 @@ export interface TickEvents {
   newlyUnlockedAchievements: AchievementId[];
 }
 
-const DISASTER_BASE_CONFIG: Record<
+export const DISASTER_BASE_CONFIG: Record<
   DisasterKind,
-  { dispatchCost: number; dailyPenalty: number; escalateFine: number; baseGraceDays: number }
+  {
+    dispatchCost: number;
+    dailyPenalty: number;
+    escalateFine: number;
+    baseGraceDays: number;
+    dailyStockLossRatio: number;
+  }
 > = {
   pipeline_rupture: {
     dispatchCost: 2_200,
     dailyPenalty: 1_200,
     escalateFine: 8_000,
     baseGraceDays: 4,
+    dailyStockLossRatio: 0.12,
   },
   cw_pump_failure: {
     dispatchCost: 1_800,
     dailyPenalty: 1_000,
     escalateFine: 7_500,
     baseGraceDays: 4,
+    dailyStockLossRatio: 0.05,
   },
   mini_fire: {
     dispatchCost: 3_000,
     dailyPenalty: 1_600,
     escalateFine: 11_000,
     baseGraceDays: 4,
+    dailyStockLossRatio: 0.08,
   },
 };
 
@@ -1992,10 +2816,14 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
   let completedTurnarounds = 0;
   let fixedOverhead = 0;
 
-  // 1. Fixed overhead & turnaround countdown
+  // 1. Fixed overhead (localized per process unit via nearby Admin Office/Canteen radii) & turnaround countdown
   for (const u of units) {
     const def = UNITS[u.type];
-    fixedOverhead += def.fixedOverhead * perks.overheadMult;
+    const unitOverheadMult =
+      def.kind === 'process'
+        ? getLocalUnitPerks(state, u).overheadMult
+        : Math.max(0.45, 1 - perks.researchBonuses.overheadDisc);
+    fixedOverhead += def.fixedOverhead * unitOverheadMult;
     if (def.kind !== 'process') {
       u.status = 'RUNNING';
       u.lastEffectiveRate = 1;
@@ -2063,8 +2891,8 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     cwRequired += def.cwReq * mult * lvUtilScale * perks.cwReqMult;
   }
 
-  // Cooling Water Pump Failure disaster cuts plant-wide CW supply by 45% while uncontained
-  if (activeDisaster && activeDisaster.kind === 'cw_pump_failure') {
+  // Cooling Water Pump Failure disaster cuts plant-wide CW supply while ACTIVE or REPAIRING (0 penalty if safely SHUTDOWN)
+  if (activeDisaster && activeDisaster.kind === 'cw_pump_failure' && activeDisaster.status !== 'SHUTDOWN') {
     cwSupplied *= activeDisaster.status === 'ACTIVE' ? 0.55 : 0.85;
   }
 
@@ -2235,6 +3063,44 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     }
   }
 
+  // 4C. Active Abatement Units (Carbon Scrubber & Carbon Capture Module) telemetry
+  for (const u of activeProcessUnits) {
+    if (UNITS[u.type].co2ScrubRate) {
+      u.lastEffectiveRate = u.operatingLoad * getUnitOutputMultiplier(u.level) * throttleFactor;
+      if (throttleFactor < 0.999) u.lastLimitingReason = 'UTILITY';
+    }
+  }
+
+  // 4D. Tri-Resource R&D Chemical Product Auto-Contribution (up to 35% of daily output + Tank Farms)
+  let researchProductContributedToday = 0;
+  if (state.research.active) {
+    const activeTech = RESEARCH_TECHS[state.research.active.id];
+    const reqCommodity = activeTech?.productCost?.commodity ?? null;
+    const reqTotal = state.research.active.productRequired ?? activeTech?.productCost?.amount ?? 0;
+    const alreadyDelivered = state.research.active.productDelivered ?? 0;
+    let remainingNeed = Math.max(0, reqTotal - alreadyDelivered);
+    if (reqCommodity && remainingNeed > 0.01) {
+      const fromOutput = Math.min(remainingNeed, produced[reqCommodity] * 0.35);
+      if (fromOutput > 0.001) {
+        produced[reqCommodity] -= fromOutput;
+        researchProductContributedToday += fromOutput;
+        remainingNeed -= fromOutput;
+      }
+      if (remainingNeed > 0.01) {
+        for (const t of activeTanks) {
+          if (t.tankCommodity === reqCommodity && t.tankStored > 0) {
+            const fromTank = Math.min(remainingNeed, t.tankStored);
+            t.tankStored -= fromTank;
+            researchProductContributedToday += fromTank;
+            remainingNeed -= fromTank;
+            if (remainingNeed <= 0.01) break;
+          }
+        }
+      }
+      researchProductContributedToday = Math.round(researchProductContributedToday * 10) / 10;
+    }
+  }
+
   // 5. Tank Farms + Export Terminals + Flaring
   for (const t of activeTanks) {
     t.lastEffectiveRate = throttleFactor * getUnitOutputMultiplier(t.level);
@@ -2382,8 +3248,9 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
         activeDisaster.kind === 'mini_fire'
           ? 8
           : 0;
+      const localPerks = getLocalUnitPerks(state, u);
       const wear =
-        calcDailyWear(u.operatingLoad) * perks.wearMult * getUnitWearMultiplier(u.level) +
+        calcDailyWear(u.operatingLoad) * localPerks.wearMult * getUnitWearMultiplier(u.level) +
         disasterWearExtra;
       u.condition = Math.max(0, u.condition - wear);
 
@@ -2393,14 +3260,14 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
         u.condition <= state.research.autoTurnaroundThreshold
       ) {
         const autoCost = Math.round(
-          UNITS[u.type].capEx * TURNAROUND_COST_RATIO * perks.turnaroundCostMult
+          UNITS[u.type].capEx * TURNAROUND_COST_RATIO * localPerks.turnaroundCostMult
         );
         if (projectedCash >= autoCost) {
           projectedCash -= autoCost;
           autoTurnaroundSpend += autoCost;
           autoTurnaroundsTriggered += 1;
           u.status = 'TURNAROUND_IN_PROGRESS';
-          u.turnaroundDaysLeft = perks.turnaroundDays;
+          u.turnaroundDaysLeft = localPerks.turnaroundDays;
           u.lastEffectiveRate = 0;
           u.lastLimitingReason = 'TURNAROUND';
           if (u.type === 'poly') hdpeEnteredTurnaround = true;
@@ -2475,19 +3342,34 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     return { ...p, activeFlow: flow };
   });
 
-  // 7B. Research Lab daily RP generation & active project advancement
-  const researchPointsEarned = perks.dailyResearchPoints;
+  // 7B. Research Lab daily RP generation (reconcile 24th-hour slice without double-counting) & active project advancement
+  const rpAlreadySettled = state.intraday?.rpSettled ?? 0;
+  const finalHourRpSlice = Math.max(
+    0,
+    Math.round((state.intraday?.rpRemainder ?? 0) + perks.dailyResearchPoints * remainingFraction)
+  );
+  const researchPointsEarned = rpAlreadySettled + finalHourRpSlice;
   let nextResearch: ResearchState = {
     ...state.research,
-    points: state.research.points + researchPointsEarned,
-    totalPointsEarned: state.research.totalPointsEarned + researchPointsEarned,
+    points: state.research.points + finalHourRpSlice,
+    totalPointsEarned: state.research.totalPointsEarned + finalHourRpSlice,
   };
   let completedResearch: ResearchId | null = null;
   let researchUnlockedUnit: UnitTypeId | null = null;
   if (state.research.active && perks.researchSpeedMult > 0) {
-    const nextProgress = state.research.active.progressDays + perks.researchSpeedMult;
-    if (nextProgress >= state.research.active.totalDays) {
-      completedResearch = state.research.active.id;
+    const activeProj = state.research.active;
+    const reqProd =
+      activeProj.productRequired ?? RESEARCH_TECHS[activeProj.id]?.productCost?.amount ?? 0;
+    const nextDelivered = Math.min(
+      reqProd,
+      Math.round(((activeProj.productDelivered ?? 0) + researchProductContributedToday) * 10) / 10
+    );
+    const nextProgress = Math.min(
+      activeProj.totalDays,
+      Math.round((activeProj.progressDays + perks.researchSpeedMult) * 100) / 100
+    );
+    if (nextProgress >= activeProj.totalDays && nextDelivered >= reqProd - 0.01) {
+      completedResearch = activeProj.id;
       researchUnlockedUnit = RESEARCH_TECHS[completedResearch]?.effect.unlockUnit ?? null;
       nextResearch = {
         ...nextResearch,
@@ -2500,21 +3382,59 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
       nextResearch = {
         ...nextResearch,
         active: {
-          ...state.research.active,
-          progressDays: Math.round(nextProgress * 100) / 100,
+          ...activeProj,
+          progressDays: nextProgress,
+          productDelivered: nextDelivered,
+          productRequired: reqProd,
         },
       };
     }
   }
 
-  // 7C. EPA Carbon Penalty Gauge & Fine-Only Audits (Unlocks at Level 90 with CCS)
+  // 7C. EPA Carbon Quotas, Escalating Overage Fines & 15-Day Audits (Unlocks at Level 15+)
   let nextEpa: EpaComplianceState = { ...state.epa };
   let epaFine = 0;
   let epaEvent: EpaTickEvent | null = null;
   let cleanAuditPassed = false;
   let failedAudit = false;
 
+  const emissions = evaluatePlantEmissions({
+    units,
+    level: perks.level,
+    research: nextResearch,
+    throttleFactor,
+    flaredTons,
+    esdPreventsFlaring,
+    fossilConsumed: {
+      crude_oil: consumed.crude_oil,
+      natural_gas: consumed.natural_gas,
+      fuel_gas: consumed.fuel_gas,
+    },
+    activeDisaster,
+    consecutiveOverQuotaDays: state.epa?.consecutiveOverQuotaDays ?? 0,
+  });
+
+  nextEpa.dailyFossilCo2 = emissions.dailyFossilCo2;
+  nextEpa.dailyFlaringCo2 = emissions.dailyFlaringCo2;
+  nextEpa.dailyAbatementCo2 = emissions.dailyAbatementCo2;
+  nextEpa.dailyNetCo2 = emissions.dailyNetCo2;
+  nextEpa.dailyQuotaCo2 = emissions.dailyQuotaCo2;
+  nextEpa.dailyOverageCo2 = emissions.dailyOverageCo2;
+  nextEpa.fineEscalationMult = emissions.fineEscalationMult;
+
   if (perks.epaRegulationUnlocked) {
+    // Daily Carbon Quota Over-Limit Fine (escalates per consecutive over-quota day)
+    if (emissions.dailyOverageCo2 > 0.05) {
+      const dailyOverageFine = emissions.projectedOverageFine;
+      epaFine += dailyOverageFine;
+      nextEpa.consecutiveOverQuotaDays = (state.epa.consecutiveOverQuotaDays ?? 0) + 1;
+      nextEpa.lastDailyOverageFine = dailyOverageFine;
+      nextEpa.totalFinesPaid += dailyOverageFine;
+    } else {
+      nextEpa.consecutiveOverQuotaDays = Math.max(0, (state.epa.consecutiveOverQuotaDays ?? 0) - 1);
+      nextEpa.lastDailyOverageFine = 0;
+    }
+
     let delta = 0;
     const fireEpaExtra =
       activeDisaster &&
@@ -2522,14 +3442,23 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
       activeDisaster.kind === 'mini_fire'
         ? 5.5
         : 0;
-    if (flaredTons > 0.01 && !esdPreventsFlaring) {
-      delta =
-        Math.max(
-          1.5,
-          Math.round(flaredTons * 0.45 * perks.flaringMult * perks.epaFlareBuildMult * 10) / 10
-        ) + fireEpaExtra;
-    } else if (fireEpaExtra > 0) {
-      delta = fireEpaExtra;
+    const hasFlaring = flaredTons > 0.01 && !esdPreventsFlaring;
+    const hasOverage = emissions.dailyOverageCo2 > 0.05;
+
+    if (hasFlaring || hasOverage || fireEpaExtra > 0) {
+      const flareDelta = hasFlaring
+        ? Math.max(
+            1.5,
+            Math.round(flaredTons * 0.45 * perks.flaringMult * perks.epaFlareBuildMult * 10) / 10
+          )
+        : 0;
+      const overageDelta = hasOverage
+        ? Math.min(
+            12,
+            Math.round(emissions.dailyOverageCo2 * 0.08 * perks.epaFlareBuildMult * 10) / 10
+          )
+        : 0;
+      delta = Math.round((flareDelta + overageDelta + fireEpaExtra) * 10) / 10;
     } else {
       const decayInfo = getEpaCleanDecayRate(units, nextResearch);
       delta = -decayInfo.totalDecay;
@@ -2540,14 +3469,14 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
 
     if (nextGauge >= 100) {
       // Critical 100% threshold — Fine Only (no forced shutdowns)
-      epaFine = EPA_CRITICAL_FINE;
+      epaFine += EPA_CRITICAL_FINE;
       nextGauge = EPA_CRITICAL_RESET_GAUGE;
       nextEpa.daysUntilAudit = EPA_AUDIT_INTERVAL_DAYS;
       nextEpa.criticalCount += 1;
-      nextEpa.lastAuditFine = epaFine;
+      nextEpa.lastAuditFine = EPA_CRITICAL_FINE;
       nextEpa.lastAuditDay = state.day;
-      nextEpa.totalFinesPaid += epaFine;
-      epaEvent = { kind: 'critical', fine: epaFine };
+      nextEpa.totalFinesPaid += EPA_CRITICAL_FINE;
+      epaEvent = { kind: 'critical', fine: EPA_CRITICAL_FINE };
       failedAudit = true;
     } else {
       nextEpa.daysUntilAudit -= 1;
@@ -2556,10 +3485,11 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
         nextEpa.auditCount += 1;
         nextEpa.lastAuditDay = state.day;
         if (nextGauge >= EPA_AUDIT_THRESHOLD) {
-          epaFine = 15_000 + Math.round(nextGauge * 350);
-          nextEpa.lastAuditFine = epaFine;
-          nextEpa.totalFinesPaid += epaFine;
-          epaEvent = { kind: 'audit_fine', fine: epaFine };
+          const auditFine = 15_000 + Math.round(nextGauge * 350);
+          epaFine += auditFine;
+          nextEpa.lastAuditFine = auditFine;
+          nextEpa.totalFinesPaid += auditFine;
+          epaEvent = { kind: 'audit_fine', fine: auditFine };
           failedAudit = true;
         } else {
           nextEpa.lastAuditFine = 0;
@@ -2570,6 +3500,8 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     }
 
     nextEpa.carbonGauge = nextGauge;
+  } else {
+    nextEpa.lastDailyOverageFine = 0;
   }
 
   // 7D. Dynamic Plant Disasters (Unlocks at Level 10+, one active at a time)
@@ -2590,12 +3522,18 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     if (cur.status === 'REPAIRING') {
       const nextRepairLeft = cur.repairDaysLeft - 1;
       if (nextRepairLeft <= 0) {
+        // Restore unit back to RUNNING if it was halted via Emergency Shutdown
+        const repairedUnit = units.find((u) => u.id === cur.unitId);
+        if (repairedUnit && UNITS[repairedUnit.type].kind === 'process' && repairedUnit.status === 'HALTED') {
+          repairedUnit.status = 'RUNNING';
+          repairedUnit.lastLimitingReason = 'NONE';
+        }
         disasterEvent = {
           kind: 'resolved',
           disasterKind: cur.kind,
           unitId: cur.unitId,
         };
-        disasterResolvedExp = 120;
+        disasterResolvedExp = 45;
         nextDisaster = {
           active: null,
           daysUntilNext: 12 + Math.floor(Math.random() * 9),
@@ -2608,13 +3546,47 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
           active: { ...cur, repairDaysLeft: nextRepairLeft },
         };
       }
+    } else if (cur.status === 'SHUTDOWN') {
+      // Emergency Shutdown Protocol active: zero daily fines, zero tank stock leakage, escalation paused until repaired
+      const target = units.find((u) => u.id === cur.unitId);
+      if (target && UNITS[target.type].kind === 'process' && target.status === 'RUNNING') {
+        target.status = 'HALTED';
+        target.lastEffectiveRate = 0;
+        target.lastLimitingReason = 'HALTED';
+      }
+      nextDisaster = {
+        ...nextDisaster,
+        active: { ...cur },
+      };
     } else {
-      // Uncontained active disaster accrues daily penalty & ticks toward escalation shutdown
+      // Uncontained active disaster accrues daily capital penalty, leaks stored tank stock & ticks toward escalation
       disasterPenaltyToday += cfg.dailyPenalty;
+      let stockLostToday = 0;
+      for (const t of units) {
+        if (t.type === 'tank' && t.tankStored > 0.05) {
+          const loss = Math.min(t.tankStored, Math.round(t.tankStored * cfg.dailyStockLossRatio * 10) / 10);
+          t.tankStored = Math.max(0, Math.round((t.tankStored - loss) * 10) / 10);
+          stockLostToday += loss;
+        }
+      }
+      stockLostToday = Math.round(stockLostToday * 10) / 10;
+
       const nextEscalate = cur.daysUntilEscalate - 1;
       if (nextEscalate <= 0) {
         disasterEscalated = true;
         disasterPenaltyToday += cfg.escalateFine;
+        let extraEscalateLoss = 0;
+        for (const t of units) {
+          if (t.type === 'tank' && t.tankStored > 0.05) {
+            const loss = Math.min(
+              t.tankStored,
+              Math.round(t.tankStored * cfg.dailyStockLossRatio * 1.5 * 10) / 10
+            );
+            t.tankStored = Math.max(0, Math.round((t.tankStored - loss) * 10) / 10);
+            extraEscalateLoss += loss;
+          }
+        }
+        const totalLostEvent = Math.round((stockLostToday + extraEscalateLoss) * 10) / 10;
         const target = units.find((u) => u.id === cur.unitId);
         if (target && UNITS[target.type].kind === 'process') {
           target.condition = 0;
@@ -2629,6 +3601,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
           disasterKind: cur.kind,
           unitId: cur.unitId,
           fine: cfg.escalateFine,
+          stockLostTons: totalLostEvent,
         };
         nextDisaster = {
           active: null,
@@ -2643,6 +3616,8 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
             ...cur,
             daysUntilEscalate: nextEscalate,
             totalPenaltyAccrued: cur.totalPenaltyAccrued + cfg.dailyPenalty,
+            totalStockLostTons:
+              Math.round(((cur.totalStockLostTons ?? 0) + stockLostToday) * 10) / 10,
           },
         };
       }
@@ -2665,8 +3640,10 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
             (u) =>
               u.type === 'smr' ||
               u.type === 'cdu' ||
+              u.type === 'adv_distillation' ||
               u.type === 'cracker' ||
               u.type === 'he_cracker' ||
+              u.type === 'heavy_cracker' ||
               u.type === 'fcc' ||
               u.type === 'hcu' ||
               u.type === 'cogen'
@@ -2677,7 +3654,8 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
           if (nonUtil.length > 0) candidates = nonUtil;
         }
         const targetUnit = candidates[Math.floor(Math.random() * candidates.length)];
-        const fireMods = getFireStationDisasterMods(units);
+        // Fire Station disaster response benefits apply only if a Fire Station covers targetUnit in its yellow radius!
+        const fireMods = getFireStationDisasterMods(units, targetUnit);
         const cfg = DISASTER_BASE_CONFIG[pickedKind];
         const dispatchCost = Math.round((cfg.dispatchCost * fireMods.costMult) / 50) * 50;
         const spawned: ActiveDisaster = {
@@ -2689,6 +3667,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
           repairDaysLeft: fireMods.repairDays,
           dispatchCost,
           totalPenaltyAccrued: 0,
+          totalStockLostTons: 0,
           startedDay: state.day + 1,
         };
         nextDisaster = {
@@ -2716,22 +3695,25 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
   const fullDayOverhead = (state.intraday?.fixedOverhead ?? 0) + fixedOverhead * remainingFraction;
   const fullDayFlaring = (state.intraday?.flaringPenalty ?? 0) + flaringPenalty * remainingFraction;
 
-  const rawExpFromExports = Math.floor(exportedTons / EXP_REWARDS.tonsPerExp);
+  const rawExpFromExports = exportedTons / EXP_REWARDS.tonsPerExp;
   const rawExpFromProfit =
     fullDaySales - fullDayFeedstock - fullDayOverhead - fullDayFlaring - epaFine > 0
       ? EXP_REWARDS.profitableDay
       : 0;
   const rawExpFromTurnaround = completedTurnarounds * EXP_REWARDS.turnaroundComplete;
-  const rawExpFromResearch = completedResearch ? 500 : 0;
-  const expGained = Math.round(
-    (rawExpFromExports +
-      rawExpFromProfit +
-      rawExpFromTurnaround +
-      rawExpFromResearch +
-      disasterResolvedExp) *
-      perks.expMult
+  const rawExpFromResearch = completedResearch ? 120 : 0;
+  const dailyOperatingExpFull = (rawExpFromExports + rawExpFromProfit) * perks.expMult;
+  const expAlreadySettled = state.intraday?.expSettled ?? 0;
+  const finalHourOperatingExp = Math.max(
+    0,
+    Math.round((state.intraday?.expRemainder ?? 0) + dailyOperatingExpFull * remainingFraction)
   );
-  const baseNextExp = state.exp + expGained;
+  const discreteMidnightExp = Math.round(
+    (rawExpFromTurnaround + rawExpFromResearch + disasterResolvedExp) * perks.expMult
+  );
+  const midnightExpToAdd = finalHourOperatingExp + discreteMidnightExp;
+  const expGained = expAlreadySettled + midnightExpToAdd;
+  const baseNextExp = state.exp + midnightExpToAdd;
   const baseCashGrant = getCashGrantsBetweenExp(state.exp, baseNextExp);
 
   // 9. Financial settlement (reconcile 24th hour + discrete midnight events without double-counting)
@@ -2775,6 +3757,46 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     }
   }
 
+  // Build uniform 24th-hour canvas popups matching hours 01:00..23:00
+  const midnightUnitEarnings: Record<string, UnitHourlyEarnings> = {};
+  if (activeExports.length > 0 && sales > 0) {
+    const expCapWeights = activeExports.map((e) => getExportCapacityForUnit(e));
+    const totalExpCapW = expCapWeights.reduce((s, w) => s + w, 0) || 1;
+    const hourlySales24 = sales / 24;
+    const hourlyTons24 = exportedTons / 24;
+    const hourlyExp24 = dailyOperatingExpFull / 24;
+    for (let i = 0; i < activeExports.length; i++) {
+      const share = expCapWeights[i] / totalExpCapW;
+      midnightUnitEarnings[activeExports[i].id] = {
+        cashPerHour: hourlySales24 * share,
+        expPerHour: hourlyExp24 * share,
+        rpPerHour: 0,
+        exportedTonsPerHour: hourlyTons24 * share,
+      };
+    }
+  }
+  for (const u of units) {
+    if (u.type === 'research_lab' || u.type === 'rd_center') {
+      const lv = Math.max(1, u.level || 1);
+      const lvFactor = 1 + (lv - 1) * 0.2;
+      const baseRp =
+        u.type === 'research_lab' ? RESEARCH_LAB_BASE_RP_PER_DAY : RD_CENTER_BASE_RP_PER_DAY;
+      midnightUnitEarnings[u.id] = {
+        cashPerHour: 0,
+        expPerHour: 0,
+        rpPerHour: (baseRp * lvFactor) / 24,
+        exportedTonsPerHour: 0,
+      };
+    }
+  }
+  const unitPopups = buildHourlyUnitPopups(
+    units,
+    midnightUnitEarnings,
+    finalHourOperatingExp,
+    finalHourRpSlice,
+    24 + state.day * 24
+  );
+
   const processUnits = units.filter((u) => UNITS[u.type].kind === 'process');
   const hasRunningProcess = activeProcessUnits.length > 0;
 
@@ -2814,6 +3836,47 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
   const hasBrokenOrHaltedProcess = processUnits.some(
     (u) => u.status === 'HARD_TURNAROUND' || u.status === 'HALTED'
   );
+  const anyTurnaroundToday =
+    autoTurnaroundsTriggered > 0 ||
+    newHardTurnaround ||
+    state.pendingTurnaroundSpend > 0 ||
+    processUnits.some(
+      (u) => u.status === 'TURNAROUND_IN_PROGRESS' || u.status === 'HARD_TURNAROUND'
+    );
+
+  const anyAt120Load = loadCapableProcessUnits.some(
+    (u) => u.status === 'RUNNING' && u.operatingLoad >= 1.199
+  );
+  const nextRedlineNoTaStreak =
+    anyAt120Load && !anyTurnaroundToday
+      ? (prevAch.redlineNoTurnaroundStreak ?? 0) + 1
+      : 0;
+
+  const megaplexOptimizedToday =
+    state.gridSize >= MAX_GRID_SIZE &&
+    hasRunningProcess &&
+    throttleFactor >= 0.999 &&
+    flaredTons <= 0.05 &&
+    !anyTurnaroundToday;
+  const nextMegaplexStreak = megaplexOptimizedToday
+    ? (prevAch.megaplexOptimizedStreak ?? 0) + 1
+    : 0;
+
+  // Market Event Navigator: track cumulative profit across any major market event (boom, crunch, crash)
+  let nextActiveEventProfit = 0;
+  let profitableMarketEventCompletedToday = false;
+  if (state.market.activeEvent) {
+    const accum = (prevAch.activeEventProfit ?? 0) + report.netCashflow;
+    if (nextMarket.activeEvent === null) {
+      if (accum > 0) profitableMarketEventCompletedToday = true;
+      nextActiveEventProfit = 0;
+    } else if (nextMarket.activeEvent.id === state.market.activeEvent.id) {
+      nextActiveEventProfit = accum;
+    } else {
+      nextActiveEventProfit = 0;
+    }
+  }
+
   const perfectEfficiencyToday =
     hasRunningProcess &&
     exportedTons > 0 &&
@@ -2845,8 +3908,22 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     petrochemChainCompleted: nextPetrochemChainCompleted,
     marketCrashesSurvived:
       prevAch.marketCrashesSurvived + (survivedMarketCrashToday ? 1 : 0),
+    activeEventProfit: nextActiveEventProfit,
+    profitableMarketEventsHandled:
+      (prevAch.profitableMarketEventsHandled ?? 0) +
+      (profitableMarketEventCompletedToday ? 1 : 0),
     disastersContained: Math.max(prevAch.disastersContained, nextDisaster.resolvedCount),
     redlineDays: allAt120Load ? prevAch.redlineDays + 1 : prevAch.redlineDays,
+    redlineNoTurnaroundStreak: nextRedlineNoTaStreak,
+    maxRedlineNoTurnaroundStreak: Math.max(
+      prevAch.maxRedlineNoTurnaroundStreak ?? 0,
+      nextRedlineNoTaStreak
+    ),
+    megaplexOptimizedStreak: nextMegaplexStreak,
+    maxMegaplexOptimizedStreak: Math.max(
+      prevAch.maxMegaplexOptimizedStreak ?? 0,
+      nextMegaplexStreak
+    ),
     autoTurnaroundsTriggered: prevAch.autoTurnaroundsTriggered + autoTurnaroundsTriggered,
     cleanAuditStreak: nextCleanAuditStreak,
     maxCleanAuditStreak: Math.max(prevAch.maxCleanAuditStreak, nextCleanAuditStreak),
@@ -2894,6 +3971,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     intraday: createInitialIntradayLedger(),
     negativeCashDays: state.negativeCashDays ?? 0,
     seenMilestoneTutorials: state.seenMilestoneTutorials ?? [],
+    activeBuildingSkin: state.activeBuildingSkin ?? 'industrial_steel',
   };
 
   // Evaluate 32 Achievements & credit immediate Cash + EXP rewards
@@ -2922,6 +4000,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
       newHardTurnaround,
       bankrupt: nextState.cash < 0 && nextNegativeCashDays >= BANKRUPTCY_NEGATIVE_DAYS,
       exportPopups,
+      unitPopups,
       expGained: expGained + achEval.rewardExpTotal,
       newlyUnlocked,
       newlyUnlockedPermit,
@@ -2949,7 +4028,7 @@ export function saveGameToLocal(
 ): void {
   try {
     const payload: SavePayload = {
-      version: 2,
+      version: 3,
       savedAt: Date.now(),
       gameState,
       rotation,
@@ -2994,7 +4073,35 @@ export function loadGameFromLocal(): SavePayload | null {
       }
     }
 
-    const rawExp = typeof parsed.gameState.exp === 'number' ? parsed.gameState.exp : 0;
+    const rawExp =
+      typeof parsed.gameState.exp === 'number' && Number.isFinite(parsed.gameState.exp)
+        ? Math.max(0, parsed.gameState.exp)
+        : 0;
+    const savedVersion = typeof parsed.version === 'number' ? parsed.version : 1;
+    let migratedExp = rawExp;
+    if (savedVersion < 3 && rawExp > 0) {
+      // Legacy v2 saves used the 20x EXP curve; preserve exact player level & bar progress on 1x curve
+      const LEGACY_CURVE_MULT = 20;
+      let oldLevel = 1;
+      for (let lvl = MAX_PLAYER_LEVEL; lvl >= 1; lvl--) {
+        if (rawExp >= expForLevel(lvl) * LEGACY_CURVE_MULT) {
+          oldLevel = lvl;
+          break;
+        }
+      }
+      const oldMin = expForLevel(oldLevel) * LEGACY_CURVE_MULT;
+      const oldNext =
+        oldLevel < MAX_PLAYER_LEVEL ? expForLevel(oldLevel + 1) * LEGACY_CURVE_MULT : oldMin;
+      const ratio =
+        oldNext > oldMin ? Math.max(0, Math.min(1, (rawExp - oldMin) / (oldNext - oldMin))) : 0;
+      const newMin = expForLevel(oldLevel);
+      const newNext = oldLevel < MAX_PLAYER_LEVEL ? expForLevel(oldLevel + 1) : newMin;
+      migratedExp = Math.max(
+        0,
+        Math.min(expForLevel(MAX_PLAYER_LEVEL), Math.round(newMin + ratio * (newNext - newMin)))
+      );
+    }
+    parsed.version = 3;
 
     const baseResearch = createInitialResearchState();
     const savedResearch = parsed.gameState.research;
@@ -3010,6 +4117,11 @@ export function loadGameFromLocal(): SavePayload | null {
               totalDays:
                 Number(savedResearch.active.totalDays) ||
                 RESEARCH_TECHS[savedResearch.active.id].durationDays,
+              productDelivered: Number(savedResearch.active.productDelivered) || 0,
+              productRequired:
+                typeof savedResearch.active.productRequired === 'number'
+                  ? savedResearch.active.productRequired
+                  : RESEARCH_TECHS[savedResearch.active.id].productCost?.amount ?? 0,
             }
           : null,
       points:
@@ -3044,7 +4156,13 @@ export function loadGameFromLocal(): SavePayload | null {
       maxEfficiencyStreak: Number(savedAch?.maxEfficiencyStreak) || 0,
       petrochemChainCompleted: Boolean(savedAch?.petrochemChainCompleted),
       marketCrashesSurvived: Number(savedAch?.marketCrashesSurvived) || 0,
+      activeEventProfit: Number(savedAch?.activeEventProfit) || 0,
+      profitableMarketEventsHandled: Number(savedAch?.profitableMarketEventsHandled) || 0,
       disastersContained: Number(savedAch?.disastersContained) || 0,
+      redlineNoTurnaroundStreak: Number(savedAch?.redlineNoTurnaroundStreak) || 0,
+      maxRedlineNoTurnaroundStreak: Number(savedAch?.maxRedlineNoTurnaroundStreak) || 0,
+      megaplexOptimizedStreak: Number(savedAch?.megaplexOptimizedStreak) || 0,
+      maxMegaplexOptimizedStreak: Number(savedAch?.maxMegaplexOptimizedStreak) || 0,
       hdpeNoTurnaroundTons: Number(savedAch?.hdpeNoTurnaroundTons) || 0,
       maxHdpeNoTurnaroundTons: Number(savedAch?.maxHdpeNoTurnaroundTons) || 0,
       unlocked: savedAch?.unlocked ? { ...savedAch.unlocked } : {},
@@ -3060,11 +4178,17 @@ export function loadGameFromLocal(): SavePayload | null {
         migratedUnits.some((u) => u.id === savedDisaster.active!.unitId)
           ? {
               ...savedDisaster.active,
-              status: savedDisaster.active.status === 'REPAIRING' ? 'REPAIRING' : 'ACTIVE',
+              status:
+                savedDisaster.active.status === 'REPAIRING'
+                  ? 'REPAIRING'
+                  : savedDisaster.active.status === 'SHUTDOWN'
+                    ? 'SHUTDOWN'
+                    : 'ACTIVE',
               daysUntilEscalate: Math.max(1, Number(savedDisaster.active.daysUntilEscalate) || 3),
               repairDaysLeft: Math.max(1, Number(savedDisaster.active.repairDaysLeft) || 1),
               dispatchCost: Math.max(0, Number(savedDisaster.active.dispatchCost) || 2000),
               totalPenaltyAccrued: Number(savedDisaster.active.totalPenaltyAccrued) || 0,
+              totalStockLostTons: Number(savedDisaster.active.totalStockLostTons) || 0,
               startedDay: Number(savedDisaster.active.startedDay) || parsed.gameState.day || 1,
             }
           : null,
@@ -3103,6 +4227,18 @@ export function loadGameFromLocal(): SavePayload | null {
         Number.isFinite(savedIntraday.cashRemainder)
           ? savedIntraday.cashRemainder
           : 0,
+      expRemainder:
+        typeof savedIntraday?.expRemainder === 'number' &&
+        Number.isFinite(savedIntraday.expRemainder)
+          ? savedIntraday.expRemainder
+          : 0,
+      expSettled: Number(savedIntraday?.expSettled) || 0,
+      rpRemainder:
+        typeof savedIntraday?.rpRemainder === 'number' &&
+        Number.isFinite(savedIntraday.rpRemainder)
+          ? savedIntraday.rpRemainder
+          : 0,
+      rpSettled: Number(savedIntraday?.rpSettled) || 0,
       sales: Number(savedIntraday?.sales) || 0,
       feedstockCost: Number(savedIntraday?.feedstockCost) || 0,
       fixedOverhead: Number(savedIntraday?.fixedOverhead) || 0,
@@ -3119,7 +4255,7 @@ export function loadGameFromLocal(): SavePayload | null {
           : 0;
 
     const validMilestoneSet = new Set<string>(MILESTONE_TUTORIAL_ORDER);
-    const loadedLevel = getExpLevelInfo(rawExp).level;
+    const loadedLevel = getExpLevelInfo(migratedExp).level;
     const seenMilestoneTutorials: MilestoneTutorialId[] = Array.isArray(
       parsed.gameState.seenMilestoneTutorials
     )
@@ -3127,6 +4263,12 @@ export function loadGameFromLocal(): SavePayload | null {
           typeof id === 'string' && validMilestoneSet.has(id)
         )
       : getMilestoneTutorialsUpToLevel(loadedLevel);
+
+    const savedSkin = parsed.gameState.activeBuildingSkin;
+    const activeBuildingSkin: BuildingSkinId =
+      typeof savedSkin === 'string' && BUILDING_SKIN_ORDER.includes(savedSkin as BuildingSkinId)
+        ? (savedSkin as BuildingSkinId)
+        : 'industrial_steel';
 
     parsed.gameState = {
       ...parsed.gameState,
@@ -3148,8 +4290,8 @@ export function loadGameFromLocal(): SavePayload | null {
         ...parsed.gameState.cumulative,
         totalEpaFines: parsed.gameState.cumulative?.totalEpaFines ?? 0,
       },
-      // Preserve raw EXP directly (existing saves evaluate against the new 20x curve)
-      exp: rawExp,
+      // Use migrated 1x-curve EXP (v2 saves preserve level & progress bar fraction)
+      exp: migratedExp,
       lockDownstream: true,
       research,
       achievements,
@@ -3158,6 +4300,7 @@ export function loadGameFromLocal(): SavePayload | null {
       intraday,
       negativeCashDays,
       seenMilestoneTutorials,
+      activeBuildingSkin,
     };
 
     return parsed;

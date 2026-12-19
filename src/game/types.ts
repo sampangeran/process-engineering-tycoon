@@ -66,13 +66,18 @@ export type ProcessUnitTypeId =
   | 'clean_core'
   | 'he_cracker'
   | 'dcc_unit'
-  | 'h2_fuel_cell';
+  | 'h2_fuel_cell'
+  | 'carbon_scrubber'
+  | 'carbon_capture_module'
+  | 'adv_distillation'
+  | 'heavy_cracker';
 
 export type SupportBuildingTypeId =
   | 'assembly_point'
   | 'control_room'
   | 'admin_office'
   | 'security_gate'
+  | 'industrial_filter'
   | 'research_lab'
   | 'fire_station'
   | 'qc_lab'
@@ -95,7 +100,11 @@ export type PropTypeId =
   | 'drum_yard'
   | 'flagpole'
   | 'helipad'
-  | 'turbine_plaza';
+  | 'turbine_plaza'
+  | 'safety_bell_monument'
+  | 'crisis_memorial'
+  | 'eco_fountain'
+  | 'golden_molecular_spire';
 
 export type UnitTypeId = ProcessUnitTypeId | SupportBuildingTypeId | PropTypeId;
 
@@ -140,6 +149,8 @@ export interface UnitIO {
   amount: number; // units per day at 100% load, Unit Lv 1
 }
 
+export type AccessoryTargetScope = 'process' | 'export' | 'process_and_export';
+
 export interface BuildingBonusSpec {
   turnaroundCostDisc?: number; // e.g., 0.02 = -2% per base unit
   wearDisc?: number; // e.g., 0.04 = -4% per base unit
@@ -149,7 +160,11 @@ export interface BuildingBonusSpec {
   turnaroundDaysFlat?: number; // e.g., 1 = -1 day turnaround time
   exportPriceBonus?: number; // e.g., 0.02 = +2% sales revenue
   exportTonsFlat?: number; // e.g., 25 = +25 t/d export capacity
+  co2ScrubRate?: number; // e.g., 35 = -35 tCO2/day passive abatement
+  epaBuildDisc?: number; // e.g., 0.12 = -12% EPA buildup per stack
   maxStacks: number; // reference soft stack limit for cap
+  effectRadius: number; // base Euclidean radius in grid tiles at Lv 1
+  effectTarget: AccessoryTargetScope; // which unit types inside the radius receive this perk
 }
 
 export interface UnitDef {
@@ -172,9 +187,13 @@ export interface UnitDef {
   exportCapacity?: number;
   tankCapacity?: number;
   flaringReduction?: number; // e.g., CCUS E-Methanol reduces flaring penalty
+  co2ScrubRate?: number; // tCO2/day scrubbed at 100% load (Lv 1)
+  overageFineDisc?: number; // e.g., 0.18 = -18% EPA overage fine per running unit
+  epaDecayBonus?: number; // extra daily EPA gauge decay while running
   requiresIntake?: boolean;
   requiresUnits?: UnitTypeId[];
   requiredResearch?: ResearchId;
+  requiredAchievement?: AchievementId;
   inputs: UnitIO[];
   outputs: UnitIO[];
   buildingBonus?: BuildingBonusSpec;
@@ -328,6 +347,7 @@ export interface ResearchDef {
   cost: number;
   rpCost: number;
   durationDays: number;
+  productCost?: { commodity: CommodityId; amount: number };
   prereq?: ResearchId;
   effect: ResearchEffect;
 }
@@ -336,6 +356,8 @@ export interface ActiveResearchProject {
   id: ResearchId;
   progressDays: number;
   totalDays: number;
+  productDelivered: number;
+  productRequired: number;
 }
 
 export interface ResearchState {
@@ -348,7 +370,26 @@ export interface ResearchState {
   esdEnabled: boolean;
 }
 
-// === TIERED ACHIEVEMENT SYSTEM (28 MILESTONES) ===
+// === PLANT-WIDE COSMETIC BUILDING SKINS (UNLOCKED VIA ACHIEVEMENTS) ===
+
+export type BuildingSkinId =
+  | 'industrial_steel'
+  | 'eco_emerald'
+  | 'cobalt_master'
+  | 'obsidian_stealth'
+  | 'billionaire_gold';
+
+export interface BuildingSkinDef {
+  id: BuildingSkinId;
+  unlockAchievement: AchievementId | null;
+  swatchPrimary: string;
+  swatchAccent: string;
+  tintColor: string;
+  tintAlpha: number;
+  trimColor: string;
+}
+
+// === TIERED ACHIEVEMENT SYSTEM ===
 
 export type AchievementTier = 'bronze' | 'silver' | 'gold' | 'platinum';
 
@@ -363,6 +404,7 @@ export type AchievementId =
   | 'half_million'
   | 'revenue_1m'
   | 'survive_market_crash'
+  | 'market_event_master'
   | 'crisis_responder'
   | 'clean_skies_30'
   | 'redline_overdrive'
@@ -382,6 +424,7 @@ export type AchievementId =
   | 'epa_gold_standard'
   | 'petrochem_mogul'
   | 'zero_flare_century'
+  | 'megaplex_50d_no_ta'
   | 'exporter_100k'
   | 'petrochem_tycoon'
   | 'survive_5yr'
@@ -395,6 +438,8 @@ export interface AchievementDef {
   rewardCash: number;
   rewardExp: number;
   targetValue: number;
+  unlockSkin?: BuildingSkinId;
+  unlockProp?: PropTypeId;
 }
 
 export interface AchievementState {
@@ -405,8 +450,14 @@ export interface AchievementState {
   maxEfficiencyStreak: number;
   petrochemChainCompleted: boolean;
   marketCrashesSurvived: number;
+  activeEventProfit: number;
+  profitableMarketEventsHandled: number;
   disastersContained: number;
   redlineDays: number;
+  redlineNoTurnaroundStreak: number;
+  maxRedlineNoTurnaroundStreak: number;
+  megaplexOptimizedStreak: number;
+  maxMegaplexOptimizedStreak: number;
   autoTurnaroundsTriggered: number;
   cleanAuditStreak: number;
   maxCleanAuditStreak: number;
@@ -424,11 +475,12 @@ export interface ActiveDisaster {
   id: string;
   kind: DisasterKind;
   unitId: string;
-  status: 'ACTIVE' | 'REPAIRING';
+  status: 'ACTIVE' | 'SHUTDOWN' | 'REPAIRING';
   daysUntilEscalate: number;
   repairDaysLeft: number;
   dispatchCost: number;
   totalPenaltyAccrued: number;
+  totalStockLostTons?: number;
   startedDay: number;
 }
 
@@ -439,10 +491,10 @@ export interface DisasterState {
   escalatedCount: number;
 }
 
-// === EPA ENVIRONMENTAL REGULATION (UNLOCKS LV 90 WITH CCS) ===
+// === EPA ENVIRONMENTAL REGULATION & DAILY CARBON QUOTAS (UNLOCKS LV 15+) ===
 
 export interface EpaComplianceState {
-  carbonGauge: number; // 0..100
+  carbonGauge: number; // 0..100 Pollution Index
   daysUntilAudit: number; // counts down from 15
   lastAuditFine: number;
   lastAuditDay: number | null;
@@ -450,6 +502,16 @@ export interface EpaComplianceState {
   auditCount: number;
   criticalCount: number;
   lastDailyDelta: number;
+  // Daily Carbon Quota & Escalating Fine Telemetry (tCO2/day)
+  dailyFossilCo2: number;
+  dailyFlaringCo2: number;
+  dailyAbatementCo2: number;
+  dailyNetCo2: number;
+  dailyQuotaCo2: number;
+  dailyOverageCo2: number;
+  consecutiveOverQuotaDays: number;
+  lastDailyOverageFine: number;
+  fineEscalationMult: number;
 }
 
 // === HOURLY INTRADAY CASH SETTLEMENT LEDGER ===
@@ -457,6 +519,10 @@ export interface EpaComplianceState {
 export interface IntradayLedger {
   hour: number; // 0..23 completed hours in current day
   cashRemainder: number; // fractional dollar carry across hours
+  expRemainder: number; // fractional EXP carry across hours
+  expSettled: number; // operating EXP settled during hours 01:00..23:00
+  rpRemainder: number; // fractional RP carry across hours
+  rpSettled: number; // RP settled during hours 01:00..23:00
   sales: number;
   feedstockCost: number;
   fixedOverhead: number;
@@ -480,6 +546,7 @@ export interface GameState {
   lockDownstream: boolean;
   research: ResearchState;
   achievements: AchievementState;
+  activeBuildingSkin: BuildingSkinId;
   epa: EpaComplianceState;
   disaster: DisasterState;
   intraday: IntradayLedger;
@@ -512,7 +579,7 @@ export const TURNAROUND_DAYS = 5;
 export const DEMOLISH_REFUND_RATIO = 0.5;
 export const DAY_DURATION_MS_1X = 30_000;
 export const HOUR_DURATION_MS_1X = DAY_DURATION_MS_1X / 24;
-export const EXP_CURVE_MULTIPLIER = 20;
+export const EXP_CURVE_MULTIPLIER = 1;
 export const RESEARCH_LAB_BASE_RP_PER_DAY = 10;
 export const RD_CENTER_BASE_RP_PER_DAY = 30;
 
@@ -521,15 +588,77 @@ export const MAX_UNIT_LEVEL = 10;
 export const UNIT_LEVEL_OUTPUT_STEP = 0.12; // +12% output/capacity per upgrade level
 export const UNIT_LEVEL_WEAR_STEP = 0.03; // -3% daily wear per upgrade level
 export const BUILDING_LEVEL_BONUS_STEP = 0.15; // +15% building perk strength per upgrade level
+export const BUILDING_RADIUS_LEVEL_STEP = 0.3; // +0.3 tile AoE radius per upgrade level
 
 export const MARKET_VOLATILITY_UNLOCK_LEVEL = 4;
 export const MARKET_EVENTS_UNLOCK_LEVEL = 12;
+export const EPA_REGULATION_UNLOCK_LEVEL = 15; // Daily carbon quotas & Industrial Filter unlock
 export const RESEARCH_LAB_UNLOCK_LEVEL = 20;
-export const EPA_REGULATION_UNLOCK_LEVEL = 90; // Unlocks alongside CCUS E-Methanol (CCS)
 export const EPA_AUDIT_INTERVAL_DAYS = 15;
 export const EPA_AUDIT_THRESHOLD = 50;
 export const EPA_CRITICAL_FINE = 85_000;
 export const EPA_CRITICAL_RESET_GAUGE = 65;
+export const EPA_BASE_QUOTA_CO2 = 120;
+export const EPA_QUOTA_PER_LEVEL = 4;
+export const EPA_OVERAGE_FINE_PER_TON = 35;
+export const EPA_ESCALATION_STEP = 0.35;
+export const EPA_MAX_ESCALATION_MULT = 4.0;
+
+export const BUILDING_SKIN_ORDER: BuildingSkinId[] = [
+  'industrial_steel',
+  'eco_emerald',
+  'cobalt_master',
+  'obsidian_stealth',
+  'billionaire_gold',
+];
+
+export const BUILDING_SKINS: Record<BuildingSkinId, BuildingSkinDef> = {
+  industrial_steel: {
+    id: 'industrial_steel',
+    unlockAchievement: null,
+    swatchPrimary: '#94a3b8',
+    swatchAccent: '#eab308',
+    tintColor: '#000000',
+    tintAlpha: 0,
+    trimColor: '#eab308',
+  },
+  eco_emerald: {
+    id: 'eco_emerald',
+    unlockAchievement: 'zero_flare_milestone',
+    swatchPrimary: '#10b981',
+    swatchAccent: '#6ee7b7',
+    tintColor: '#059669',
+    tintAlpha: 0.2,
+    trimColor: '#34d399',
+  },
+  cobalt_master: {
+    id: 'cobalt_master',
+    unlockAchievement: 'full_petrochem_chain',
+    swatchPrimary: '#0284c7',
+    swatchAccent: '#38bdf8',
+    tintColor: '#0284c7',
+    tintAlpha: 0.22,
+    trimColor: '#38bdf8',
+  },
+  obsidian_stealth: {
+    id: 'obsidian_stealth',
+    unlockAchievement: 'millionaire',
+    swatchPrimary: '#1e293b',
+    swatchAccent: '#f97316',
+    tintColor: '#0f172a',
+    tintAlpha: 0.34,
+    trimColor: '#fb923c',
+  },
+  billionaire_gold: {
+    id: 'billionaire_gold',
+    unlockAchievement: 'first_billion',
+    swatchPrimary: '#d97706',
+    swatchAccent: '#fef08a',
+    tintColor: '#f59e0b',
+    tintAlpha: 0.24,
+    trimColor: '#fde047',
+  },
+};
 
 export interface LandPermitDef {
   tier: 1 | 2 | 3 | 4;
@@ -845,11 +974,15 @@ export const PROCESS_UNIT_ORDER: ProcessUnitTypeId[] = [
   'mega_export',
   'solar_grid',
   'electrolyzer',
+  'carbon_scrubber',
   'ccus_emethanol',
   'saf_plant',
   'clean_core',
   'he_cracker',
   'dcc_unit',
+  'adv_distillation',
+  'heavy_cracker',
+  'carbon_capture_module',
   'h2_fuel_cell',
 ];
 
@@ -858,6 +991,7 @@ export const BUILDING_UNIT_ORDER: SupportBuildingTypeId[] = [
   'control_room',
   'admin_office',
   'security_gate',
+  'industrial_filter',
   'research_lab',
   'fire_station',
   'qc_lab',
@@ -865,6 +999,13 @@ export const BUILDING_UNIT_ORDER: SupportBuildingTypeId[] = [
   'weighbridge',
   'canteen',
   'rd_center',
+];
+
+export const MILESTONE_PROP_ORDER: PropTypeId[] = [
+  'safety_bell_monument',
+  'crisis_memorial',
+  'eco_fountain',
+  'golden_molecular_spire',
 ];
 
 export const PROP_UNIT_ORDER: PropTypeId[] = [
@@ -882,6 +1023,7 @@ export const PROP_UNIT_ORDER: PropTypeId[] = [
   'flagpole',
   'helipad',
   'turbine_plaza',
+  ...MILESTONE_PROP_ORDER,
 ];
 
 export const ACCESSORY_UNIT_ORDER: UnitTypeId[] = [
@@ -1549,8 +1691,108 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     inputs: [{ commodity: 'green_h2', amount: 12 }],
     outputs: [],
   },
+  carbon_scrubber: {
+    id: 'carbon_scrubber',
+    kind: 'process',
+    category: 'green_tech',
+    unlockLevel: 25,
+    width: 2,
+    height: 2,
+    capEx: 48_000,
+    fixedOverhead: 480,
+    steamReq: 0,
+    powerReq: 35,
+    cwReq: 30,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: true,
+    co2ScrubRate: 140,
+    overageFineDisc: 0.18,
+    epaDecayBonus: 3.5,
+    inputs: [],
+    outputs: [],
+  },
+  carbon_capture_module: {
+    id: 'carbon_capture_module',
+    kind: 'process',
+    category: 'green_tech',
+    unlockLevel: RESEARCH_LAB_UNLOCK_LEVEL,
+    requiredResearch: 'wet_scrubbers',
+    width: 2,
+    height: 2,
+    capEx: 115_000,
+    fixedOverhead: 950,
+    steamReq: 0,
+    powerReq: 50,
+    cwReq: 40,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: true,
+    co2ScrubRate: 280,
+    overageFineDisc: 0.28,
+    epaDecayBonus: 6.0,
+    inputs: [],
+    outputs: [],
+  },
+  adv_distillation: {
+    id: 'adv_distillation',
+    kind: 'process',
+    category: 'refining_petrochem',
+    unlockLevel: RESEARCH_LAB_UNLOCK_LEVEL,
+    requiredResearch: 'cryo_super_headers',
+    width: 3,
+    height: 2,
+    capEx: 185_000,
+    fixedOverhead: 3_100,
+    steamReq: 48,
+    powerReq: 38,
+    cwReq: 55,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: true,
+    requiresIntake: true,
+    inputs: [{ commodity: 'crude_oil', amount: 160 }],
+    outputs: [
+      { commodity: 'naphtha', amount: 70 },
+      { commodity: 'diesel', amount: 58 },
+      { commodity: 'fuel_gas', amount: 24 },
+      { commodity: 'btx', amount: 14 },
+    ],
+  },
+  heavy_cracker: {
+    id: 'heavy_cracker',
+    kind: 'process',
+    category: 'refining_petrochem',
+    unlockLevel: RESEARCH_LAB_UNLOCK_LEVEL,
+    requiredResearch: 'nano_supercatalysts',
+    width: 3,
+    height: 2,
+    capEx: 240_000,
+    fixedOverhead: 3_600,
+    steamReq: 65,
+    powerReq: 42,
+    cwReq: 60,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: true,
+    requiresUnits: ['cdu'],
+    inputs: [
+      { commodity: 'diesel', amount: 60 },
+      { commodity: 'naphtha', amount: 35 },
+    ],
+    outputs: [
+      { commodity: 'ethylene', amount: 44 },
+      { commodity: 'propylene', amount: 32 },
+      { commodity: 'btx', amount: 18 },
+      { commodity: 'fuel_gas', amount: 12 },
+    ],
+  },
 
-  // === 10 FUNCTIONAL SUPPORT BUILDINGS ===
+  // === FUNCTIONAL SUPPORT BUILDINGS ===
   assembly_point: {
     id: 'assembly_point',
     kind: 'building',
@@ -1569,7 +1811,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { turnaroundCostDisc: 0.02, maxStacks: 5 },
+    buildingBonus: { turnaroundCostDisc: 0.02, maxStacks: 5, effectRadius: 4.5, effectTarget: 'process' },
   },
   control_room: {
     id: 'control_room',
@@ -1589,7 +1831,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { wearDisc: 0.04, maxStacks: 5 },
+    buildingBonus: { wearDisc: 0.04, maxStacks: 5, effectRadius: 6.0, effectTarget: 'process' },
   },
   admin_office: {
     id: 'admin_office',
@@ -1609,7 +1851,27 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { overheadDisc: 0.03, maxStacks: 5 },
+    buildingBonus: { overheadDisc: 0.03, maxStacks: 5, effectRadius: 6.0, effectTarget: 'process' },
+  },
+  industrial_filter: {
+    id: 'industrial_filter',
+    kind: 'building',
+    category: 'support_building',
+    unlockLevel: EPA_REGULATION_UNLOCK_LEVEL,
+    width: 1,
+    height: 1,
+    capEx: 12_000,
+    fixedOverhead: 160,
+    steamReq: 0,
+    powerReq: 0,
+    cwReq: 0,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: false,
+    inputs: [],
+    outputs: [],
+    buildingBonus: { co2ScrubRate: 35, epaBuildDisc: 0.12, maxStacks: 8, effectRadius: 4.5, effectTarget: 'process' },
   },
   security_gate: {
     id: 'security_gate',
@@ -1629,7 +1891,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { expBoost: 0.05, maxStacks: 4 },
+    buildingBonus: { expBoost: 0.05, maxStacks: 4, effectRadius: 5.0, effectTarget: 'process' },
   },
   research_lab: {
     id: 'research_lab',
@@ -1649,7 +1911,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { expBoost: 0.04, maxStacks: 3 },
+    buildingBonus: { expBoost: 0.04, maxStacks: 3, effectRadius: 6.0, effectTarget: 'process' },
   },
   fire_station: {
     id: 'fire_station',
@@ -1669,7 +1931,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { flaringDisc: 0.1, turnaroundDaysFlat: 1, maxStacks: 3 },
+    buildingBonus: { flaringDisc: 0.1, turnaroundDaysFlat: 1, maxStacks: 3, effectRadius: 7.0, effectTarget: 'process' },
   },
   qc_lab: {
     id: 'qc_lab',
@@ -1689,7 +1951,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { exportPriceBonus: 0.02, maxStacks: 5 },
+    buildingBonus: { exportPriceBonus: 0.02, maxStacks: 5, effectRadius: 5.5, effectTarget: 'export' },
   },
   workshop: {
     id: 'workshop',
@@ -1709,7 +1971,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { turnaroundCostDisc: 0.04, wearDisc: 0.03, maxStacks: 3 },
+    buildingBonus: { turnaroundCostDisc: 0.04, wearDisc: 0.03, maxStacks: 3, effectRadius: 6.0, effectTarget: 'process' },
   },
   weighbridge: {
     id: 'weighbridge',
@@ -1729,7 +1991,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { exportTonsFlat: 25, maxStacks: 6 },
+    buildingBonus: { exportTonsFlat: 25, maxStacks: 6, effectRadius: 5.5, effectTarget: 'export' },
   },
   canteen: {
     id: 'canteen',
@@ -1749,7 +2011,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { expBoost: 0.06, overheadDisc: 0.02, maxStacks: 3 },
+    buildingBonus: { expBoost: 0.06, overheadDisc: 0.02, maxStacks: 3, effectRadius: 6.5, effectTarget: 'process' },
   },
   rd_center: {
     id: 'rd_center',
@@ -1769,7 +2031,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     supportsLoadSlider: false,
     inputs: [],
     outputs: [],
-    buildingBonus: { exportPriceBonus: 0.03, expBoost: 0.1, maxStacks: 2 },
+    buildingBonus: { exportPriceBonus: 0.03, expBoost: 0.1, maxStacks: 2, effectRadius: 8.0, effectTarget: 'process_and_export' },
   },
 
   // === 14 DECORATIVE SITE PROPS (Zero upkeep, zero utilities, purely visual) ===
@@ -2039,6 +2301,87 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
     inputs: [],
     outputs: [],
   },
+  // === 4 EXCLUSIVE ACHIEVEMENT MILESTONE MONUMENTS ($0 CapEx, $0 Upkeep) ===
+  safety_bell_monument: {
+    id: 'safety_bell_monument',
+    kind: 'prop',
+    category: 'site_prop',
+    unlockLevel: 1,
+    requiredAchievement: 'first_profit',
+    width: 1,
+    height: 1,
+    capEx: 0,
+    fixedOverhead: 0,
+    steamReq: 0,
+    powerReq: 0,
+    cwReq: 0,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: false,
+    inputs: [],
+    outputs: [],
+  },
+  crisis_memorial: {
+    id: 'crisis_memorial',
+    kind: 'prop',
+    category: 'site_prop',
+    unlockLevel: 1,
+    requiredAchievement: 'crisis_responder',
+    width: 1,
+    height: 1,
+    capEx: 0,
+    fixedOverhead: 0,
+    steamReq: 0,
+    powerReq: 0,
+    cwReq: 0,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: false,
+    inputs: [],
+    outputs: [],
+  },
+  eco_fountain: {
+    id: 'eco_fountain',
+    kind: 'prop',
+    category: 'site_prop',
+    unlockLevel: 1,
+    requiredAchievement: 'epa_gold_standard',
+    width: 2,
+    height: 2,
+    capEx: 0,
+    fixedOverhead: 0,
+    steamReq: 0,
+    powerReq: 0,
+    cwReq: 0,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: false,
+    inputs: [],
+    outputs: [],
+  },
+  golden_molecular_spire: {
+    id: 'golden_molecular_spire',
+    kind: 'prop',
+    category: 'site_prop',
+    unlockLevel: 1,
+    requiredAchievement: 'petrochem_tycoon',
+    width: 2,
+    height: 2,
+    capEx: 0,
+    fixedOverhead: 0,
+    steamReq: 0,
+    powerReq: 0,
+    cwReq: 0,
+    steamSupply: 0,
+    powerSupply: 0,
+    cwSupply: 0,
+    supportsLoadSlider: false,
+    inputs: [],
+    outputs: [],
+  },
 };
 
 export function getUnitFootprint(
@@ -2254,6 +2597,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 35_000,
     rpCost: 30,
     durationDays: 5,
+    productCost: { commodity: 'urea', amount: 40 },
     effect: { wearDisc: 0.15 },
   },
   vibration_sensors: {
@@ -2263,6 +2607,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 85_000,
     rpCost: 90,
     durationDays: 8,
+    productCost: { commodity: 'hdpe', amount: 55 },
     prereq: 'corrosion_alloys',
     effect: { wearDisc: 0.14 },
   },
@@ -2273,6 +2618,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 180_000,
     rpCost: 200,
     durationDays: 12,
+    productCost: { commodity: 'btx', amount: 85 },
     prereq: 'vibration_sensors',
     effect: { wearDisc: 0.16, turnaroundCostDisc: 0.15 },
   },
@@ -2285,6 +2631,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 45_000,
     rpCost: 40,
     durationDays: 6,
+    productCost: { commodity: 'ammonia', amount: 45 },
     effect: { unlockAutoTurnaround: true },
   },
   hot_swap_crews: {
@@ -2294,8 +2641,9 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 110_000,
     rpCost: 110,
     durationDays: 9,
+    productCost: { commodity: 'ethylene', amount: 65 },
     prereq: 'auto_turnaround',
-    effect: { turnaroundDaysFlat: 1, turnaroundCostDisc: 0.1, unlockTurnaroundDrones: true },
+    effect: { turnaroundDaysFlat: 1, turnaroundCostDisc: 0.15, unlockTurnaroundDrones: true },
   },
   digital_twin_ai: {
     id: 'digital_twin_ai',
@@ -2304,6 +2652,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 220_000,
     rpCost: 220,
     durationDays: 14,
+    productCost: { commodity: 'pp_resin', amount: 90 },
     prereq: 'hot_swap_crews',
     effect: { turnaroundCostDisc: 0.2, overheadDisc: 0.1 },
   },
@@ -2316,6 +2665,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 40_000,
     rpCost: 35,
     durationDays: 5,
+    productCost: { commodity: 'diesel', amount: 45 },
     effect: { pipeSpeedBonus: 0.35, exportCapBonus: 0.15 },
   },
   loop_manifolds: {
@@ -2325,6 +2675,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 95_000,
     rpCost: 100,
     durationDays: 8,
+    productCost: { commodity: 'naphtha', amount: 70 },
     prereq: 'booster_pumps',
     effect: { pipeSpeedBonus: 0.45, tankCapBonus: 0.2, exportCapBonus: 0.15 },
   },
@@ -2335,8 +2686,9 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 210_000,
     rpCost: 210,
     durationDays: 12,
+    productCost: { commodity: 'ulsd', amount: 95 },
     prereq: 'loop_manifolds',
-    effect: { pipeSpeedBonus: 0.7, exportCapBonus: 0.25, flaringDisc: 0.25 },
+    effect: { pipeSpeedBonus: 0.7, exportCapBonus: 0.25, flaringDisc: 0.25, unlockUnit: 'adv_distillation' },
   },
 
   // Branch 4: Catalysis & Advanced Reactors
@@ -2347,6 +2699,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 55_000,
     rpCost: 45,
     durationDays: 6,
+    productCost: { commodity: 'naphtha', amount: 55 },
     effect: { yieldBonus: 0.15, unlockUnit: 'he_cracker' },
   },
   noble_bimetallics: {
@@ -2356,6 +2709,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 135_000,
     rpCost: 130,
     durationDays: 10,
+    productCost: { commodity: 'ethylene', amount: 80 },
     prereq: 'zeolite_catalysts',
     effect: { yieldBonus: 0.1, exportPriceBonus: 0.06, unlockUnit: 'dcc_unit' },
   },
@@ -2366,8 +2720,9 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 290_000,
     rpCost: 260,
     durationDays: 15,
+    productCost: { commodity: 'propylene', amount: 110 },
     prereq: 'noble_bimetallics',
-    effect: { yieldBonus: 0.12, exportPriceBonus: 0.1 },
+    effect: { yieldBonus: 0.12, exportPriceBonus: 0.1, unlockUnit: 'heavy_cracker' },
   },
 
   // Branch 5: Utility Efficiency & Clean Energy
@@ -2378,6 +2733,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 50_000,
     rpCost: 40,
     durationDays: 6,
+    productCost: { commodity: 'urea', amount: 50 },
     effect: { steamReqDisc: 0.15, cwReqDisc: 0.15 },
   },
   smart_grid_vfd: {
@@ -2387,6 +2743,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 120_000,
     rpCost: 115,
     durationDays: 9,
+    productCost: { commodity: 'methanol', amount: 75 },
     prereq: 'pinch_heat_exchangers',
     effect: { powerReqDisc: 0.15, steamReqDisc: 0.1, cwReqDisc: 0.1 },
   },
@@ -2397,11 +2754,12 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 260_000,
     rpCost: 240,
     durationDays: 13,
+    productCost: { commodity: 'green_h2', amount: 60 },
     prereq: 'smart_grid_vfd',
     effect: { unlockUnit: 'h2_fuel_cell', epaDecayBonus: 2 },
   },
 
-  // Branch 6: Safety & Environment (ESD & Flue-Gas Scrubbers)
+  // Branch 6: Safety & Environment (ESD & Carbon Capture Modules)
   esd_system: {
     id: 'esd_system',
     branch: 'safety_env',
@@ -2409,6 +2767,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 45_000,
     rpCost: 40,
     durationDays: 5,
+    productCost: { commodity: 'urea', amount: 45 },
     effect: { unlockEsdSystem: true },
   },
   wet_scrubbers: {
@@ -2418,8 +2777,9 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 115_000,
     rpCost: 110,
     durationDays: 9,
+    productCost: { commodity: 'methanol', amount: 70 },
     prereq: 'esd_system',
-    effect: { flaringDisc: 0.3, epaFlareBuildDisc: 0.25 },
+    effect: { flaringDisc: 0.3, epaFlareBuildDisc: 0.25, unlockUnit: 'carbon_capture_module' },
   },
   thermal_scrubbers: {
     id: 'thermal_scrubbers',
@@ -2428,6 +2788,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
     cost: 240_000,
     rpCost: 220,
     durationDays: 13,
+    productCost: { commodity: 'e_methanol', amount: 80 },
     prereq: 'wet_scrubbers',
     effect: { flaringDisc: 0.35, epaDecayBonus: 3 },
   },
@@ -2444,6 +2805,7 @@ export const ACHIEVEMENT_ORDER: AchievementId[] = [
   'half_million',
   'revenue_1m',
   'survive_market_crash',
+  'market_event_master',
   'crisis_responder',
   'clean_skies_30',
   'redline_overdrive',
@@ -2466,6 +2828,7 @@ export const ACHIEVEMENT_ORDER: AchievementId[] = [
   'exporter_100k',
   'petrochem_tycoon',
   'survive_5yr',
+  'megaplex_50d_no_ta',
   'master_of_rd',
   'first_billion',
 ];
@@ -2477,23 +2840,25 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'bronze',
     category: 'finance',
     rewardCash: 5_000,
-    rewardExp: 300,
+    rewardExp: 40,
     targetValue: 1,
+    unlockProp: 'safety_bell_monument',
   },
   zero_flare_milestone: {
     id: 'zero_flare_milestone',
     tier: 'bronze',
     category: 'operations',
-    rewardCash: 8_000,
-    rewardExp: 750,
-    targetValue: 7,
+    rewardCash: 10_000,
+    rewardExp: 90,
+    targetValue: 10,
+    unlockSkin: 'eco_emerald',
   },
   automated_plant: {
     id: 'automated_plant',
     tier: 'bronze',
     category: 'engineering',
     rewardCash: 15_000,
-    rewardExp: 2_000,
+    rewardExp: 150,
     targetValue: 1,
   },
   first_breakthrough: {
@@ -2501,7 +2866,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'bronze',
     category: 'engineering',
     rewardCash: 20_000,
-    rewardExp: 2_500,
+    rewardExp: 180,
     targetValue: 1,
   },
   clean_audit: {
@@ -2509,17 +2874,17 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'bronze',
     category: 'operations',
     rewardCash: 25_000,
-    rewardExp: 3_000,
+    rewardExp: 200,
     targetValue: 1,
   },
 
-  // Silver (7)
+  // Silver (10)
   half_million: {
     id: 'half_million',
     tier: 'silver',
     category: 'finance',
     rewardCash: 15_000,
-    rewardExp: 1_200,
+    rewardExp: 120,
     targetValue: 500_000,
   },
   revenue_1m: {
@@ -2527,7 +2892,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'finance',
     rewardCash: 25_000,
-    rewardExp: 2_500,
+    rewardExp: 200,
     targetValue: 1_000_000,
   },
   survive_market_crash: {
@@ -2535,7 +2900,15 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'finance',
     rewardCash: 30_000,
-    rewardExp: 3_000,
+    rewardExp: 250,
+    targetValue: 1,
+  },
+  market_event_master: {
+    id: 'market_event_master',
+    tier: 'silver',
+    category: 'finance',
+    rewardCash: 35_000,
+    rewardExp: 280,
     targetValue: 1,
   },
   crisis_responder: {
@@ -2543,15 +2916,16 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'operations',
     rewardCash: 35_000,
-    rewardExp: 3_500,
+    rewardExp: 300,
     targetValue: 3,
+    unlockProp: 'crisis_memorial',
   },
   clean_skies_30: {
     id: 'clean_skies_30',
     tier: 'silver',
     category: 'operations',
     rewardCash: 18_000,
-    rewardExp: 2_000,
+    rewardExp: 220,
     targetValue: 30,
   },
   redline_overdrive: {
@@ -2559,7 +2933,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'operations',
     rewardCash: 25_000,
-    rewardExp: 3_000,
+    rewardExp: 250,
     targetValue: 1,
   },
   exporter_10k: {
@@ -2567,7 +2941,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'expansion',
     rewardCash: 25_000,
-    rewardExp: 3_500,
+    rewardExp: 320,
     targetValue: 10_000,
   },
   peak_engineering: {
@@ -2575,7 +2949,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'engineering',
     rewardCash: 30_000,
-    rewardExp: 4_000,
+    rewardExp: 350,
     targetValue: 10,
   },
   survive_1yr: {
@@ -2583,7 +2957,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'silver',
     category: 'operations',
     rewardCash: 50_000,
-    rewardExp: 5_000,
+    rewardExp: 450,
     targetValue: 365,
   },
 
@@ -2593,15 +2967,16 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'finance',
     rewardCash: 50_000,
-    rewardExp: 5_000,
+    rewardExp: 400,
     targetValue: 1_000_000,
+    unlockSkin: 'obsidian_stealth',
   },
   efficiency_10d: {
     id: 'efficiency_10d',
     tier: 'gold',
     category: 'operations',
     rewardCash: 45_000,
-    rewardExp: 4_000,
+    rewardExp: 350,
     targetValue: 10,
   },
   full_petrochem_chain: {
@@ -2609,15 +2984,16 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'engineering',
     rewardCash: 55_000,
-    rewardExp: 5_000,
+    rewardExp: 450,
     targetValue: 5,
+    unlockSkin: 'cobalt_master',
   },
   revenue_25m: {
     id: 'revenue_25m',
     tier: 'gold',
     category: 'finance',
     rewardCash: 250_000,
-    rewardExp: 15_000,
+    rewardExp: 1_200,
     targetValue: 25_000_000,
   },
   hdpe_no_ta_2500: {
@@ -2625,7 +3001,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'operations',
     rewardCash: 90_000,
-    rewardExp: 10_000,
+    rewardExp: 800,
     targetValue: 2_500,
   },
   sustained_redline: {
@@ -2633,7 +3009,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'operations',
     rewardCash: 60_000,
-    rewardExp: 7_500,
+    rewardExp: 600,
     targetValue: 10,
   },
   survive_2yr: {
@@ -2641,7 +3017,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'operations',
     rewardCash: 150_000,
-    rewardExp: 12_000,
+    rewardExp: 1_000,
     targetValue: 730,
   },
   green_frontier: {
@@ -2649,7 +3025,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'expansion',
     rewardCash: 75_000,
-    rewardExp: 9_000,
+    rewardExp: 750,
     targetValue: 1,
   },
   clean_energy_pioneer: {
@@ -2657,7 +3033,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'engineering',
     rewardCash: 80_000,
-    rewardExp: 10_000,
+    rewardExp: 850,
     targetValue: 1,
   },
   max_footprint: {
@@ -2665,7 +3041,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'expansion',
     rewardCash: 100_000,
-    rewardExp: 12_000,
+    rewardExp: 1_000,
     targetValue: 48,
   },
   epa_gold_standard: {
@@ -2673,33 +3049,42 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'gold',
     category: 'operations',
     rewardCash: 90_000,
-    rewardExp: 10_000,
+    rewardExp: 850,
     targetValue: 5,
+    unlockProp: 'eco_fountain',
   },
   petrochem_mogul: {
     id: 'petrochem_mogul',
     tier: 'gold',
     category: 'finance',
     rewardCash: 500_000,
-    rewardExp: 35_000,
+    rewardExp: 2_200,
     targetValue: 50_000_000,
   },
 
-  // Platinum (6)
+  // Platinum (7)
   zero_flare_century: {
     id: 'zero_flare_century',
     tier: 'platinum',
     category: 'operations',
     rewardCash: 85_000,
-    rewardExp: 10_000,
+    rewardExp: 1_000,
     targetValue: 100,
+  },
+  megaplex_50d_no_ta: {
+    id: 'megaplex_50d_no_ta',
+    tier: 'platinum',
+    category: 'operations',
+    rewardCash: 350_000,
+    rewardExp: 2_800,
+    targetValue: 50,
   },
   exporter_100k: {
     id: 'exporter_100k',
     tier: 'platinum',
     category: 'expansion',
     rewardCash: 120_000,
-    rewardExp: 15_000,
+    rewardExp: 1_400,
     targetValue: 100_000,
   },
   petrochem_tycoon: {
@@ -2707,15 +3092,16 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'platinum',
     category: 'finance',
     rewardCash: 150_000,
-    rewardExp: 18_000,
+    rewardExp: 1_600,
     targetValue: 5_000_000,
+    unlockProp: 'golden_molecular_spire',
   },
   survive_5yr: {
     id: 'survive_5yr',
     tier: 'platinum',
     category: 'operations',
     rewardCash: 750_000,
-    rewardExp: 40_000,
+    rewardExp: 3_200,
     targetValue: 1_825,
   },
   master_of_rd: {
@@ -2723,7 +3109,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'platinum',
     category: 'engineering',
     rewardCash: 250_000,
-    rewardExp: 30_000,
+    rewardExp: 2_400,
     targetValue: 18,
   },
   first_billion: {
@@ -2731,8 +3117,9 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     tier: 'platinum',
     category: 'finance',
     rewardCash: 5_000_000,
-    rewardExp: 100_000,
+    rewardExp: 5_000,
     targetValue: 1_000_000_000,
+    unlockSkin: 'billionaire_gold',
   },
 };
 
@@ -2744,9 +3131,9 @@ export type MilestoneTutorialId =
   | 'disaster_response'
   | 'market_events'
   | 'land_permits'
+  | 'epa_regulation'
   | 'research_lab'
-  | 'green_tech'
-  | 'epa_regulation';
+  | 'green_tech';
 
 export interface MilestoneTutorialDef {
   id: MilestoneTutorialId;
@@ -2763,9 +3150,9 @@ export const MILESTONE_TUTORIAL_ORDER: MilestoneTutorialId[] = [
   'disaster_response',
   'market_events',
   'land_permits',
+  'epa_regulation',
   'research_lab',
   'green_tech',
-  'epa_regulation',
 ];
 
 export const MILESTONE_TUTORIALS: Record<MilestoneTutorialId, MilestoneTutorialDef> = {
@@ -2799,6 +3186,12 @@ export const MILESTONE_TUTORIALS: Record<MilestoneTutorialId, MilestoneTutorialD
     unlockLevel: LAND_PERMITS[0].unlockLevel,
     accent: 'amber',
   },
+  epa_regulation: {
+    id: 'epa_regulation',
+    unlockLevel: EPA_REGULATION_UNLOCK_LEVEL,
+    previewUnitId: 'industrial_filter',
+    accent: 'rose',
+  },
   research_lab: {
     id: 'research_lab',
     unlockLevel: RESEARCH_LAB_UNLOCK_LEVEL,
@@ -2810,12 +3203,6 @@ export const MILESTONE_TUTORIALS: Record<MilestoneTutorialId, MilestoneTutorialD
     unlockLevel: 80,
     previewUnitId: 'solar_grid',
     accent: 'emerald',
-  },
-  epa_regulation: {
-    id: 'epa_regulation',
-    unlockLevel: EPA_REGULATION_UNLOCK_LEVEL,
-    previewUnitId: 'ccus_emethanol',
-    accent: 'rose',
   },
 };
 

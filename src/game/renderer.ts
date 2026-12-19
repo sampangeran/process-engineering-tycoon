@@ -1,7 +1,15 @@
-import { canPlaceUnit, getPlantPerks, getTankCapacityForUnit } from './simulation';
+import {
+  AccessoryFootprintSpec,
+  canPlaceUnit,
+  getAccessoryRadius,
+  getPlantPerks,
+  getTankCapacityForUnit,
+  getUnitsAffectedByAccessory,
+} from './simulation';
 import { getSpriteAtlas, HALF_H, HALF_W, SpriteAtlas, TILE_H, TILE_W } from './sprites';
 import {
   ActiveDisaster,
+  BuildingSkinId,
   COMMODITIES,
   DEMOLISH_REFUND_RATIO,
   GameState,
@@ -26,6 +34,7 @@ export interface FloatingPopup {
   color: string;
   age: number; // seconds
   maxAge: number;
+  offsetY?: number; // optional pixel stagger so co-occurring $ and EXP popups stack cleanly
 }
 
 interface SteamParticle {
@@ -328,7 +337,11 @@ export class IsoSceneRenderer {
             u.type === 'ccgt_utility' ||
             u.type === 'clean_core' ||
             u.type === 'h2_fuel_cell' ||
-            u.type === 'he_cracker') &&
+            u.type === 'he_cracker' ||
+            u.type === 'carbon_scrubber' ||
+            u.type === 'carbon_capture_module' ||
+            u.type === 'adv_distillation' ||
+            u.type === 'heavy_cracker') &&
           u.status === 'RUNNING'
         ) {
           const offsets =
@@ -338,23 +351,31 @@ export class IsoSceneRenderer {
                 ? [1.48]
                 : u.type === 'he_cracker'
                   ? [0.5]
-                  : [0.8, 1.9];
+                  : u.type === 'carbon_scrubber' || u.type === 'carbon_capture_module'
+                    ? [1.38]
+                    : [0.8, 1.9];
           for (const offsetU of offsets) {
             if (Math.random() < 0.65) {
               this.particles.push({
                 gx: u.gx + offsetU + (Math.random() - 0.5) * 0.14,
                 gy:
                   u.gy +
-                  (u.type === 'h2_fuel_cell' ? 1.42 : u.type === 'he_cracker' ? 0.62 : 1.25) +
+                  (u.type === 'h2_fuel_cell'
+                    ? 1.42
+                    : u.type === 'he_cracker' || u.type === 'carbon_scrubber' || u.type === 'carbon_capture_module'
+                      ? 0.58
+                      : 1.25) +
                   (Math.random() - 0.5) * 0.14,
                 z:
-                  u.type === 'he_cracker'
+                  u.type === 'he_cracker' || u.type === 'carbon_capture_module'
                     ? 68
-                    : u.type === 'clean_core'
-                      ? 56
-                      : u.type === 'h2_fuel_cell'
-                        ? 48
-                        : 42,
+                    : u.type === 'adv_distillation' || u.type === 'heavy_cracker'
+                      ? 78
+                      : u.type === 'clean_core' || u.type === 'carbon_scrubber'
+                        ? 56
+                        : u.type === 'h2_fuel_cell'
+                          ? 48
+                          : 42,
                 vx: 0.12 + Math.random() * 0.14,
                 vy: -0.06 + Math.random() * 0.08,
                 vz: 20 + Math.random() * 14,
@@ -365,6 +386,19 @@ export class IsoSceneRenderer {
               });
             }
           }
+        } else if (u.type === 'industrial_filter' && Math.random() < 0.3) {
+          this.particles.push({
+            gx: u.gx + 0.5,
+            gy: u.gy + 0.48,
+            z: 48,
+            vx: 0.08 + Math.random() * 0.08,
+            vy: -0.04,
+            vz: 16 + Math.random() * 10,
+            size: 3 + Math.random() * 2,
+            age: 0,
+            maxAge: 1.1 + Math.random() * 0.5,
+            kind: 'steam',
+          });
         }
       }
 
@@ -441,6 +475,22 @@ export class IsoSceneRenderer {
                 age: 0,
                 maxAge: 0.35 + Math.random() * 0.25,
                 kind: 'spark',
+              });
+            }
+          } else if (disaster.status === 'SHUTDOWN') {
+            // Contained residual venting wisp while isolated under ESD
+            if (Math.random() < 0.32) {
+              this.particles.push({
+                gx: cx + (Math.random() - 0.5) * fp.width * 0.35,
+                gy: cy + (Math.random() - 0.5) * fp.height * 0.35,
+                z: 22 + Math.random() * 8,
+                vx: 0.08,
+                vy: -0.04,
+                vz: 16 + Math.random() * 8,
+                size: 4 + Math.random() * 2,
+                age: 0,
+                maxAge: 1.0 + Math.random() * 0.4,
+                kind: 'steam',
               });
             }
           } else if (disaster.kind === 'mini_fire') {
@@ -768,6 +818,54 @@ export class IsoSceneRenderer {
     // 4. Auto-Routed Elevated Silver Pipe Racks + Pulsing Fluid Flow Packets
     this.drawPipeRacks(ctx, state, rotation, timeSec, perks.pipeSpeedMult);
 
+    // 4B. Resolve Active Accessory Effect Radius Overlay (placement preview OR selected accessory)
+    let radiusPreviewSpec: AccessoryFootprintSpec | null = null;
+    if (pendingPlacement && UNITS[pendingPlacement.type].kind === 'building') {
+      radiusPreviewSpec = {
+        type: pendingPlacement.type,
+        gx: pendingPlacement.gx,
+        gy: pendingPlacement.gy,
+        facing: pendingPlacement.facing,
+        level: 1,
+      };
+    } else if (
+      !pendingPlacement &&
+      hoverTile &&
+      activeTool &&
+      activeTool !== 'demolish' &&
+      UNITS[activeTool].kind === 'building' &&
+      hoverTile.gx >= 0 &&
+      hoverTile.gy >= 0 &&
+      hoverTile.gx < N &&
+      hoverTile.gy < N
+    ) {
+      radiusPreviewSpec = {
+        type: activeTool,
+        gx: hoverTile.gx,
+        gy: hoverTile.gy,
+        facing: 0,
+        level: 1,
+      };
+    } else if (!pendingPlacement && !activeTool && selectedUnitId) {
+      const selUnit = state.units.find((u) => u.id === selectedUnitId);
+      if (selUnit && UNITS[selUnit.type].kind === 'building') {
+        radiusPreviewSpec = {
+          type: selUnit.type,
+          gx: selUnit.gx,
+          gy: selUnit.gy,
+          facing: selUnit.facing,
+          level: selUnit.level || 1,
+        };
+      }
+    }
+
+    const affectedUnitIds = new Set<string>();
+    if (radiusPreviewSpec) {
+      const covered = getUnitsAffectedByAccessory(radiusPreviewSpec, state.units);
+      for (const u of covered) affectedUnitIds.add(u.id);
+      this.drawAccessoryRadiusOverlay(ctx, state, radiusPreviewSpec, rotation, timeSec);
+    }
+
     // 5. Placement Preview (locked confirmation preview OR soft cursor hover ghost)
     if (pendingPlacement) {
       this.drawPlacementGhost(
@@ -849,7 +947,9 @@ export class IsoSceneRenderer {
           timeSec,
           perks.tankCapMult,
           perks.turnaroundDronesUnlocked,
-          activeDisaster && activeDisaster.unitId === item.unit.id ? activeDisaster : null
+          activeDisaster && activeDisaster.unitId === item.unit.id ? activeDisaster : null,
+          state.activeBuildingSkin ?? 'industrial_steel',
+          affectedUnitIds.has(item.unit.id)
         );
       }
     }
@@ -857,6 +957,11 @@ export class IsoSceneRenderer {
     // Draw Flare Stack after buildings if camera rotated so pier is in front
     if (!flareInBack) {
       this.drawFlarePierAndStack(ctx, N, rotation, state.lastReport.flaredTons > 0.1, timeSec, flareLabel);
+    }
+
+    // 6B. Animated Automated Turnaround Drones flying from Labs/Workshops to active Turnaround units
+    if (perks.turnaroundDronesUnlocked) {
+      this.drawDispatchingRepairDrones(ctx, state, N, rotation, timeSec);
     }
 
     // 7. Animated Steam Plumes & Flare Fire Particles
@@ -868,7 +973,7 @@ export class IsoSceneRenderer {
       const { wx, wy } = rotToWorld(rot.rx + 0.5, rot.ry + 0.5);
       const t = pop.age / pop.maxAge;
       const alpha = Math.max(0, 1 - t * t);
-      const lift = 58 + t * 34;
+      const lift = 58 + (pop.offsetY ?? 0) + t * 34;
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1246,9 +1351,9 @@ export class IsoSceneRenderer {
     ctx.lineWidth = isLockedPreview ? 2.8 : 2;
     ctx.stroke();
 
-    // Ghosted unit sprite preview
-    const key = `${type}_${rot.rotW}x${rot.rotH}`;
-    const sprite = this.atlas.units[key];
+    // Ghosted unit sprite preview (matches equipped plant building skin)
+    const activeSkin = state.activeBuildingSkin ?? 'industrial_steel';
+    const sprite = this.atlas.getSkinnedUnitSprite(activeSkin, type, rot.rotW, rot.rotH, 1);
     if (sprite) {
       ctx.save();
       ctx.globalAlpha = check.ok ? (isLockedPreview ? 0.88 : 0.62) : 0.46;
@@ -1267,6 +1372,83 @@ export class IsoSceneRenderer {
     }
   }
 
+  /**
+   * Draw an isometric ground-plane yellow radius circle centered on a support accessory.
+   * Because isometric projection maps a Euclidean grid circle of radius R to an exact
+   * axis-aligned ellipse (Rx = R * HALF_W * sqrt(2), Ry = R * HALF_H * sqrt(2)),
+   * the visual coverage stays 100% consistent across all 4 camera rotations.
+   */
+  private drawAccessoryRadiusOverlay(
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    spec: AccessoryFootprintSpec,
+    rotation: Rotation,
+    timeSec: number
+  ): void {
+    const radiusTiles = getAccessoryRadius(spec.type, spec.level ?? 1);
+    if (radiusTiles <= 0) return;
+
+    const fp = getUnitFootprint(spec.type, spec.facing ?? 0);
+    const rot = footprintToRotated(spec.gx, spec.gy, fp.width, fp.height, state.gridSize, rotation);
+    const center = rotToWorld(rot.minRx + rot.rotW / 2, rot.minRy + rot.rotH / 2);
+
+    const radiusX = radiusTiles * HALF_W * Math.SQRT2;
+    const radiusY = radiusTiles * HALF_H * Math.SQRT2;
+
+    ctx.save();
+
+    // Translucent yellow area fill
+    ctx.beginPath();
+    ctx.ellipse(center.wx, center.wy, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
+    ctx.fill();
+
+    // Subtle 50% inner reference ring
+    ctx.beginPath();
+    ctx.ellipse(center.wx, center.wy, radiusX * 0.5, radiusY * 0.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.stroke();
+
+    // Contrast dark halo under outer dashed ring for crisp readability over sunlit concrete
+    ctx.beginPath();
+    ctx.ellipse(center.wx, center.wy, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.42)';
+    ctx.lineWidth = 4.2;
+    ctx.stroke();
+
+    // Crisp yellow dashed perimeter ring with gentle animated dash drift
+    ctx.beginPath();
+    ctx.ellipse(center.wx, center.wy, radiusX, radiusY, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([9, 6]);
+    ctx.lineDashOffset = -timeSec * 14;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Cardinal range ticks along the 4 ellipse poles
+    const tickLen = 6;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2;
+    const ticks: Array<[number, number, number, number]> = [
+      [center.wx - radiusX, center.wy, center.wx - radiusX + tickLen, center.wy],
+      [center.wx + radiusX, center.wy, center.wx + radiusX - tickLen, center.wy],
+      [center.wx, center.wy - radiusY, center.wx, center.wy - radiusY + tickLen * 0.7],
+      [center.wx, center.wy + radiusY, center.wx, center.wy + radiusY - tickLen * 0.7],
+    ];
+    for (const [x1, y1, x2, y2] of ticks) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
   private drawUnit(
     ctx: CanvasRenderingContext2D,
     unit: PlacedUnit,
@@ -1279,16 +1461,39 @@ export class IsoSceneRenderer {
     timeSec: number,
     tankCapMult = 1,
     turnaroundDronesUnlocked = false,
-    unitDisaster: ActiveDisaster | null = null
+    unitDisaster: ActiveDisaster | null = null,
+    activeSkin: BuildingSkinId = 'industrial_steel',
+    isRadiusAffected = false
   ): void {
     const pTop = rotToWorld(minRx, minRy);
     const pRight = rotToWorld(minRx + rotW, minRy);
     const pBottom = rotToWorld(minRx + rotW, minRy + rotH);
     const pLeft = rotToWorld(minRx, minRy + rotH);
 
+    // Blue Affected-Unit Highlight when inside an active accessory's yellow effect radius
+    if (isRadiusAffected && !isDemolishHovered) {
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4.5);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pTop.wx, pTop.wy);
+      ctx.lineTo(pRight.wx, pRight.wy);
+      ctx.lineTo(pBottom.wx, pBottom.wy);
+      ctx.lineTo(pLeft.wx, pLeft.wy);
+      ctx.closePath();
+      ctx.fillStyle = `rgba(59, 130, 246, ${0.28 + pulse * 0.14})`;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.lineWidth = 4.2;
+      ctx.stroke();
+      ctx.strokeStyle = pulse > 0.5 ? '#60a5fa' : '#38bdf8';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Active Disaster Perimeter Hazard Ring under sprite
     if (unitDisaster) {
-      const pulse = 0.55 + 0.45 * Math.sin(timeSec * (unitDisaster.status === 'ACTIVE' ? 8 : 4));
+      const pulse = 0.55 + 0.45 * Math.sin(timeSec * (unitDisaster.status === 'ACTIVE' ? 8 : 3.5));
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(pTop.wx, pTop.wy);
@@ -1299,6 +1504,9 @@ export class IsoSceneRenderer {
       if (unitDisaster.status === 'ACTIVE') {
         ctx.fillStyle = `rgba(220, 38, 38, ${0.22 + pulse * 0.24})`;
         ctx.strokeStyle = pulse > 0.65 ? '#f87171' : '#dc2626';
+      } else if (unitDisaster.status === 'SHUTDOWN') {
+        ctx.fillStyle = `rgba(245, 158, 11, ${0.20 + pulse * 0.12})`;
+        ctx.strokeStyle = '#f59e0b';
       } else {
         ctx.fillStyle = `rgba(14, 165, 233, ${0.18 + pulse * 0.16})`;
         ctx.strokeStyle = '#38bdf8';
@@ -1327,7 +1535,7 @@ export class IsoSceneRenderer {
     }
 
     const def = UNITS[unit.type];
-    const sprite = this.atlas.getUpgradedUnitSprite(unit.type, rotW, rotH, unit.level || 1);
+    const sprite = this.atlas.getSkinnedUnitSprite(activeSkin, unit.type, rotW, rotH, unit.level || 1);
     if (sprite) {
       ctx.save();
       if (def.kind === 'process' && unit.status === 'HALTED') {
@@ -1398,6 +1606,9 @@ export class IsoSceneRenderer {
     // Status overlays apply to process plants only (support buildings & cosmetic props don't wear/halt)
     if (def.kind === 'process') {
       if (unit.status === 'HARD_TURNAROUND') {
+        if (turnaroundDronesUnlocked) {
+          this.drawTurnaroundDrones(ctx, center.wx, center.wy, rotW, rotH, timeSec, unit.id);
+        }
         const flash = Math.floor(timeSec * 4) % 2 === 0;
         ctx.save();
         ctx.fillStyle = flash ? '#dc2626' : '#7f1d1d';
@@ -1445,56 +1656,6 @@ export class IsoSceneRenderer {
         ctx.fillStyle = '#f97316';
         ctx.fillRect(cx - 13, cy + 7, Math.max(2, Math.round(26 * (unit.condition / 100))), 3);
       }
-    }
-
-    // Active Disaster Visual Hazard Overlay right on top of the unit
-    if (unitDisaster) {
-      ctx.save();
-      const baseX = Math.round(center.wx);
-      const baseY = Math.round(center.wy - 22);
-      if (unitDisaster.status === 'ACTIVE') {
-        const flicker = Math.sin(timeSec * 22) * 3;
-        if (unitDisaster.kind === 'mini_fire') {
-          // Glow + dual 16-bit flickering flames on the process vessel
-          ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
-          ctx.beginPath();
-          ctx.arc(baseX, baseY - 6, 22 + flicker * 0.6, 0, Math.PI * 2);
-          ctx.fill();
-          for (const ox of [-9, 8]) {
-            const fh = 16 + Math.round(flicker * (ox < 0 ? 1 : -0.8));
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(baseX + ox - 5, baseY - fh, 10, fh);
-            ctx.fillStyle = '#f97316';
-            ctx.fillRect(baseX + ox - 3, baseY - Math.round(fh * 0.78), 6, Math.round(fh * 0.78));
-            ctx.fillStyle = '#fde047';
-            ctx.fillRect(baseX + ox - 1, baseY - Math.round(fh * 0.45), 3, Math.round(fh * 0.45));
-          }
-        } else if (unitDisaster.kind === 'pipeline_rupture') {
-          // Pressurized crimson/amber vapor jet spray
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
-          ctx.beginPath();
-          ctx.arc(baseX, baseY - 4, 18 + Math.abs(flicker), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#f59e0b';
-          ctx.fillRect(baseX - 12, baseY - 12 - Math.round(flicker), 6, 12);
-          ctx.fillRect(baseX + 6, baseY - 15 + Math.round(flicker), 6, 14);
-        } else {
-          // CW Pump Failure: overtemp strobe beacon
-          const blink = Math.floor(timeSec * 6) % 2 === 0;
-          ctx.fillStyle = blink ? 'rgba(239, 68, 68, 0.36)' : 'rgba(245, 158, 11, 0.22)';
-          ctx.beginPath();
-          ctx.arc(baseX, baseY - 8, 20, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      } else {
-        // REPAIRING: cyan arc-flash beacon on the unit
-        const arc = Math.floor(timeSec * 10) % 2 === 0;
-        ctx.fillStyle = arc ? 'rgba(56, 189, 248, 0.42)' : 'rgba(14, 165, 233, 0.2)';
-        ctx.beginPath();
-        ctx.arc(baseX, baseY - 6, 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
     }
 
     // Active Disaster Visual Hazard Overlay right on top of the unit
@@ -1622,6 +1783,92 @@ export class IsoSceneRenderer {
       // Blinking amber aviation beacon on top
       ctx.fillStyle = Math.floor(timeSec * 6 + i) % 2 === 0 ? '#f59e0b' : '#fde047';
       ctx.fillRect(dx - 1, dy - 2, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  private drawDispatchingRepairDrones(
+    ctx: CanvasRenderingContext2D,
+    state: GameState,
+    N: number,
+    rotation: Rotation,
+    timeSec: number
+  ): void {
+    const targets = state.units.filter(
+      (u) => u.status === 'TURNAROUND_IN_PROGRESS' || u.status === 'HARD_TURNAROUND'
+    );
+    if (targets.length === 0) return;
+
+    const hubs = state.units.filter(
+      (u) => u.type === 'workshop' || u.type === 'research_lab' || u.type === 'rd_center'
+    );
+
+    ctx.save();
+    for (let idx = 0; idx < targets.length; idx++) {
+      const target = targets[idx];
+      const tFp = getUnitFootprint(target.type, target.facing);
+      const tRot = footprintToRotated(target.gx, target.gy, tFp.width, tFp.height, N, rotation);
+      const tCenter = rotToWorld(tRot.minRx + tRot.rotW / 2, tRot.minRy + tRot.rotH / 2);
+
+      // Launch hub: nearest workshop / research lab, or pad center fallback
+      let hubCenter = rotToWorld(N / 2, N / 2);
+      if (hubs.length > 0) {
+        const hub = hubs[idx % hubs.length];
+        const hFp = getUnitFootprint(hub.type, hub.facing);
+        const hRot = footprintToRotated(hub.gx, hub.gy, hFp.width, hFp.height, N, rotation);
+        hubCenter = rotToWorld(hRot.minRx + hRot.rotW / 2, hRot.minRy + hRot.rotH / 2);
+      }
+
+      // Smooth ping-pong shuttle flight curve between hub and unit in turnaround
+      const cycle = (timeSec * 0.42 + idx * 0.37) % 2;
+      const u = cycle <= 1 ? cycle : 2 - cycle;
+      const ease = u * u * (3 - 2 * u);
+      const arcLift = Math.sin(ease * Math.PI) * 34;
+      const groundX = hubCenter.wx + (tCenter.wx - hubCenter.wx) * ease;
+      const groundY = hubCenter.wy + (tCenter.wy - hubCenter.wy) * ease;
+      const dx = Math.round(groundX);
+      const dy = Math.round(groundY - 42 - arcLift + Math.sin(timeSec * 6.5 + idx) * 2.5);
+
+      // Subtle dashed flight corridor
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(hubCenter.wx, hubCenter.wy - 28);
+      ctx.quadraticCurveTo(
+        (hubCenter.wx + tCenter.wx) / 2,
+        (hubCenter.wy + tCenter.wy) / 2 - 72,
+        tCenter.wx,
+        tCenter.wy - 34
+      );
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Ground shadow under flying courier drone
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(groundX), Math.round(groundY - 4), 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing cyan rotor wash halos
+      const rotorToggle = Math.floor(timeSec * 26 + idx) % 2 === 0;
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+      ctx.fillRect(dx - 11, dy - 4, rotorToggle ? 7 : 5, 2);
+      ctx.fillRect(dx + (rotorToggle ? 4 : 6), dy - 4, rotorToggle ? 7 : 5, 2);
+
+      // Courier drone hull
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(dx - 7, dy - 2, 14, 7);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(dx - 6, dy - 1, 12, 5);
+      ctx.fillStyle = '#06b6d4';
+      ctx.fillRect(dx - 4, dy, 8, 2);
+      // Carried spare-parts pod underneath
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(dx - 2, dy + 4, 4, 3);
+      // Aviation strobe
+      ctx.fillStyle = Math.floor(timeSec * 8 + idx) % 2 === 0 ? '#38bdf8' : '#fde047';
+      ctx.fillRect(dx - 1, dy - 3, 2, 2);
     }
     ctx.restore();
   }

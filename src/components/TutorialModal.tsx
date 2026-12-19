@@ -137,7 +137,7 @@ const MILESTONE_SPOTLIGHT_KEYS: Record<MilestoneTutorialId, string[]> = {
   land_permits: ['expand-pad-btn'],
   research_lab: ['research-btn'],
   green_tech: ['unit-solar_grid', 'research-btn'],
-  epa_regulation: ['epa-gauge', 'research-btn'],
+  epa_regulation: ['epa-gauge', 'unit-industrial_filter'],
 };
 
 const ACCENT_STYLES: Record<

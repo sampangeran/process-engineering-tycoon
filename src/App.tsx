@@ -19,6 +19,9 @@ import {
   X,
   Flame,
   AlertTriangle,
+  Palette,
+  PowerOff,
+  Sparkles,
 } from 'lucide-react';
 import {
   AchievementBadgeSvg,
@@ -58,6 +61,7 @@ import {
   screenToGrid,
 } from './game/renderer';
 import {
+  activateDisasterShutdown,
   canPlaceUnit,
   clearLocalSave,
   createEmptySandboxState,
@@ -65,13 +69,17 @@ import {
   demolishUnit,
   dispatchDisasterRepair,
   evaluateAchievements,
+  evaluateCurrentDailyOperatingFlow,
   expandGrid,
   getLevelUpNumber,
   getNewlyCrossedMilestoneTutorials,
   getNewlyUnlockedLandPermit,
   getNewlyUnlockedUnits,
   getNextLandExpansionInfo,
+  getUnitsAffectedByAccessory,
+  HourlyUnitPopup,
   initiateUnitTurnaround,
+  isSkinUnlocked,
   loadGameFromLocal,
   markMilestoneTutorialsSeen,
   placeUnit,
@@ -88,6 +96,8 @@ import {
   ACHIEVEMENTS,
   AchievementId,
   BANKRUPTCY_NEGATIVE_DAYS,
+  BUILDING_SKINS,
+  BuildingSkinId,
   CommodityId,
   EraId,
   GameMode,
@@ -99,6 +109,7 @@ import {
   Language,
   MAX_GRID_SIZE,
   MilestoneTutorialId,
+  PlacedUnit,
   ResearchId,
   Rotation,
   SavePayload,
@@ -770,7 +781,7 @@ export default function App() {
     const cur = stateRef.current;
     const tr = TRANSLATIONS[languageRef.current];
     const active = cur.disaster?.active;
-    if (!active || active.status !== 'ACTIVE') return;
+    if (!active || active.status === 'REPAIRING') return;
     const res = dispatchDisasterRepair(cur);
     if (!res) {
       audio.playClick();
@@ -809,6 +820,39 @@ export default function App() {
     );
     dismissSpotlightIfMatching(['disaster_response']);
   }, [dismissSpotlightIfMatching, enqueueAchievements, persistNow, showOperationalToast]);
+
+  const handleShutdownDisaster = useCallback(() => {
+    audio.unlock();
+    const cur = stateRef.current;
+    const tr = TRANSLATIONS[languageRef.current];
+    const active = cur.disaster?.active;
+    if (!active || active.status !== 'ACTIVE') return;
+    const nextState = activateDisasterShutdown(cur);
+    if (!nextState) return;
+    audio.playClick();
+    stateRef.current = nextState;
+    setGameState(nextState);
+    const unit = nextState.units.find((u) => u.id === active.unitId);
+    if (unit) {
+      const fp = getUnitFootprint(unit.type, unit.facing);
+      popupsRef.current.push({
+        id: popupSeqRef.current++,
+        gx: unit.gx + fp.width / 2,
+        gy: unit.gy + fp.height / 2,
+        text: tr.disasterCanvasChipShutdown,
+        color: '#fbbf24',
+        age: 0,
+        maxAge: 1.8,
+      });
+    }
+    persistNow(nextState);
+    showOperationalToast(
+      'esd',
+      tr.disasterShutdownToast,
+      `${tr.disasterKinds[active.kind].short} · ${tr.disasterShutdownTag}`
+    );
+    dismissSpotlightIfMatching(['disaster_response']);
+  }, [dismissSpotlightIfMatching, persistNow, showOperationalToast]);
 
   const handleConfirmPendingPlacement = useCallback(() => {
     const pp = pendingPlacementRef.current;
@@ -1039,6 +1083,21 @@ export default function App() {
     setRightPanelOpen(false);
     setHoveredCanvasUnit(null);
   }, []);
+
+  const handleSelectBuildingSkin = useCallback(
+    (skinId: BuildingSkinId) => {
+      audio.unlock();
+      if (!isSkinUnlocked(stateRef.current, skinId)) return;
+      audio.playClick();
+      setGameState((prev) => {
+        if (!isSkinUnlocked(prev, skinId) || prev.activeBuildingSkin === skinId) return prev;
+        const next: GameState = { ...prev, activeBuildingSkin: skinId };
+        persistNow(next);
+        return next;
+      });
+    },
+    [persistNow]
+  );
 
   const requestUpgradeUnit = useCallback((unitId: string) => {
     audio.unlock();
@@ -1282,6 +1341,56 @@ export default function App() {
             cameraRef.current.zoom = 1.05;
           }
 
+          const enqueueHourlyUnitPopups = (units: PlacedUnit[], unitPopups: HourlyUnitPopup[]) => {
+            if (unitPopups.length === 0) return;
+            for (const p of unitPopups) {
+              const u = units.find((x) => x.id === p.unitId);
+              if (!u) continue;
+              const fp = getUnitFootprint(u.type, u.facing);
+              const gx = u.gx + fp.width / 2;
+              const gy = u.gy + fp.height / 2;
+              if (p.cashDelta > 0) {
+                popupsRef.current.push({
+                  id: popupSeqRef.current++,
+                  gx,
+                  gy,
+                  text: `+$${p.cashDelta.toLocaleString()}`,
+                  color: '#34d399',
+                  age: 0,
+                  maxAge: 1.25,
+                  offsetY: 0,
+                });
+              }
+              if (p.expDelta > 0) {
+                popupsRef.current.push({
+                  id: popupSeqRef.current++,
+                  gx,
+                  gy,
+                  text: `+${p.expDelta.toLocaleString()} EXP`,
+                  color: '#38bdf8',
+                  age: 0,
+                  maxAge: 1.35,
+                  offsetY: p.cashDelta > 0 ? 15 : 0,
+                });
+              }
+              if (p.rpDelta > 0) {
+                popupsRef.current.push({
+                  id: popupSeqRef.current++,
+                  gx,
+                  gy,
+                  text: `+${p.rpDelta.toLocaleString()} RP`,
+                  color: '#22d3ee',
+                  age: 0,
+                  maxAge: 1.35,
+                  offsetY: 0,
+                });
+              }
+            }
+            if (popupsRef.current.length > 28) {
+              popupsRef.current.splice(0, popupsRef.current.length - 28);
+            }
+          };
+
           if (modeRef.current === 'PLAYING' && speedRef.current > 0) {
             simAccumMsRef.current += dt * 1000 * speedRef.current;
             let stateStepped = false;
@@ -1290,14 +1399,40 @@ export default function App() {
               stateStepped = true;
 
               if (stateRef.current.intraday.hour < 23) {
-                // Hourly cash settlement (Current input/output ÷ 24); no mid-day bankruptcy
-                const { nextState } = simulateOneHour(stateRef.current);
-                stateRef.current = nextState;
-                setGameState(nextState);
+                // Hourly Cash + EXP + RP settlement (Current input/output ÷ 24); no mid-day bankruptcy
+                const prevHourExp = stateRef.current.exp;
+                const hourRes = simulateOneHour(stateRef.current);
+                const milestoneRes =
+                  hourRes.expDelta > 0
+                    ? triggerMilestoneTutorialsIfCrossed(prevHourExp, hourRes.nextState)
+                    : { state: hourRes.nextState, triggered: false };
+                stateRef.current = milestoneRes.state;
+                setGameState(milestoneRes.state);
+
+                if (
+                  hourRes.leveledUpTo !== null ||
+                  hourRes.newlyUnlocked.length > 0 ||
+                  hourRes.newlyUnlockedPermit !== null ||
+                  hourRes.cashGrant > 0
+                ) {
+                  notifyProgression(
+                    hourRes.leveledUpTo,
+                    hourRes.newlyUnlocked,
+                    hourRes.newlyUnlockedPermit,
+                    hourRes.cashGrant
+                  );
+                }
+
+                enqueueHourlyUnitPopups(milestoneRes.state.units, hourRes.unitPopups);
+
+                if (milestoneRes.triggered) {
+                  simAccumMsRef.current = 0;
+                  break;
+                }
                 continue;
               }
 
-              // 24:00 midnight close: final 24th-hour cash slice + full daily plant simulation
+              // 24:00 midnight close: final 24th-hour cash/EXP/RP slice + full daily plant simulation
               const prevDayExp = stateRef.current.exp;
               const { nextState: rawNextState, events } = simulateOneDay(stateRef.current);
               const milestoneRes = events.bankrupt
@@ -1444,21 +1579,7 @@ export default function App() {
                 );
               }
 
-              for (const ep of events.exportPopups) {
-                const u = nextState.units.find((x) => x.id === ep.unitId);
-                if (u) {
-                  const fp = getUnitFootprint(u.type, u.facing);
-                  popupsRef.current.push({
-                    id: popupSeqRef.current++,
-                    gx: u.gx + fp.width / 2,
-                    gy: u.gy + fp.height / 2,
-                    text: `+$${ep.amount.toLocaleString()}`,
-                    color: '#34d399',
-                    age: 0,
-                    maxAge: 1.7,
-                  });
-                }
-              }
+              enqueueHourlyUnitPopups(nextState.units, events.unitPopups);
 
               if (events.bankrupt) {
                 audio.playBankrupt();
@@ -1766,16 +1887,6 @@ export default function App() {
         return;
       }
 
-      // Clicking a unit suffering an ACTIVE disaster dispatches the emergency repair team!
-      if (
-        hitUnit &&
-        curState.disaster?.active?.status === 'ACTIVE' &&
-        curState.disaster.active.unitId === hitUnit.id
-      ) {
-        handleDispatchDisaster();
-        return;
-      }
-
       if (hitUnit) {
         audio.playClick();
         setSelectedUnitId(hitUnit.id);
@@ -1786,7 +1897,7 @@ export default function App() {
         setRightPanelOpen(false);
       }
     },
-    [handleDispatchDisaster, requestDemolishUnit, updateHoverTileFromEvent]
+    [requestDemolishUnit, updateHoverTileFromEvent]
   );
 
   const handleWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
@@ -1829,6 +1940,11 @@ export default function App() {
   );
 
   const nextExpansion = useMemo(() => getNextLandExpansionInfo(gameState), [gameState]);
+
+  const liveOperatingFlow = useMemo(
+    () => evaluateCurrentDailyOperatingFlow(gameState),
+    [gameState]
+  );
 
   const pendingPlacementCheck = useMemo(
     () =>
@@ -1895,8 +2011,12 @@ export default function App() {
               audio.playClick();
             }}
             onDispatchDisaster={handleDispatchDisaster}
+            onShutdownDisaster={handleShutdownDisaster}
             onFocusDisasterUnit={(uid) => {
               audio.playClick();
+              setSelectedUnitId(uid);
+              setRightTab('inspector');
+              setRightPanelOpen(true);
               focusCameraOnUnit(uid);
             }}
             onOpenMarket={() => {
@@ -1984,7 +2104,10 @@ export default function App() {
                   {t.units[pendingPlacement.type].short}
                 </span>
                 <span className="font-mono text-[10px] font-bold tabular-nums whitespace-nowrap text-amber-300">
-                  ${UNITS[pendingPlacement.type].capEx.toLocaleString()}
+                  {UNITS[pendingPlacement.type].capEx === 0 &&
+                  UNITS[pendingPlacement.type].requiredAchievement
+                    ? t.monumentFreeBadge
+                    : `$${UNITS[pendingPlacement.type].capEx.toLocaleString()}`}
                 </span>
                 <span className="font-mono text-[10px] text-slate-400 tabular-nums whitespace-nowrap">
                   {(() => {
@@ -1992,6 +2115,27 @@ export default function App() {
                     return `${fp.width}×${fp.height}`;
                   })()}
                 </span>
+                {UNITS[pendingPlacement.type].kind === 'building' && (() => {
+                  const count = getUnitsAffectedByAccessory(
+                    {
+                      type: pendingPlacement.type,
+                      gx: pendingPlacement.gx,
+                      gy: pendingPlacement.gy,
+                      facing: pendingPlacement.facing,
+                      level: 1,
+                    },
+                    gameState.units
+                  ).length;
+                  return (
+                    <span
+                      className={`font-mono text-[10px] font-bold tabular-nums whitespace-nowrap pl-1 border-l border-slate-700 ${
+                        count > 0 ? 'text-sky-300' : 'text-amber-400'
+                      }`}
+                    >
+                      {count > 0 ? `${count} ${t.unitsInRangeLabel}` : t.noUnitsInRangeLabel}
+                    </span>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center gap-1 bg-slate-950/95 border border-slate-600 shadow-2xl p-1">
@@ -2031,7 +2175,7 @@ export default function App() {
             </div>
           )}
 
-          {/* On-Canvas Floating Disaster Dispatch Chip anchored above stricken unit */}
+          {/* On-Canvas Floating Disaster Response Chip anchored above stricken unit */}
           {mode === 'PLAYING' && gameState.disaster?.active && (() => {
             const ad = gameState.disaster.active;
             return (
@@ -2041,20 +2185,43 @@ export default function App() {
                 className="absolute z-30 pointer-events-auto"
               >
                 {ad.status === 'ACTIVE' ? (
+                  <div className="flex items-center gap-1 shadow-2xl">
+                    <button
+                      type="button"
+                      onClick={handleShutdownDisaster}
+                      title={t.disasterShutdownBtn}
+                      className="flex items-center gap-1 px-2 py-1 bg-amber-500 hover:bg-amber-400 border-2 border-amber-200 text-slate-950 font-mono text-[11px] font-bold whitespace-nowrap cursor-pointer"
+                    >
+                      <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                      <span>ESD</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDispatchDisaster}
+                      className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 hover:bg-rose-500 border-2 border-amber-300 text-white font-mono text-[11px] font-bold whitespace-nowrap cursor-pointer tabular-nums"
+                    >
+                      {ad.kind === 'mini_fire' ? (
+                        <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                      )}
+                      <span>
+                        {t.disasterCanvasChipDispatch} ${ad.dispatchCost.toLocaleString()}
+                      </span>
+                      <span className="text-amber-200">· {ad.daysUntilEscalate}d</span>
+                    </button>
+                  </div>
+                ) : ad.status === 'SHUTDOWN' ? (
                   <button
                     type="button"
                     onClick={handleDispatchDisaster}
-                    className="flex items-center gap-1.5 px-2.5 py-1 bg-rose-600 hover:bg-rose-500 border-2 border-amber-300 text-white shadow-2xl font-mono text-[11px] font-bold whitespace-nowrap cursor-pointer tabular-nums"
+                    className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-950/95 hover:bg-amber-900 border-2 border-amber-400 text-amber-200 shadow-2xl font-mono text-[11px] font-bold whitespace-nowrap cursor-pointer tabular-nums"
                   >
-                    {ad.kind === 'mini_fire' ? (
-                      <Flame className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                    )}
-                    <span>
-                      {t.disasterCanvasChipDispatch} ${ad.dispatchCost.toLocaleString()}
+                    <PowerOff className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>{t.disasterCanvasChipShutdown}</span>
+                    <span className="text-white">
+                      · {t.disasterCanvasChipDispatch} ${ad.dispatchCost.toLocaleString()}
                     </span>
-                    <span className="text-amber-200">· {ad.daysUntilEscalate}d</span>
                   </button>
                 ) : (
                   <div className="flex items-center gap-1.5 px-2.5 py-1 bg-sky-950/95 border border-sky-400 text-sky-200 shadow-xl font-mono text-[11px] font-bold whitespace-nowrap tabular-nums">
@@ -2148,6 +2315,39 @@ export default function App() {
                       <p className="text-[11px] text-slate-400 leading-snug line-clamp-2 mt-0.5">
                         {achCopy.desc}
                       </p>
+                      {achDef.unlockSkin && (() => {
+                        const unlockedSkin = BUILDING_SKINS[achDef.unlockSkin];
+                        return (
+                          <div className="mt-1.5 inline-flex items-center gap-1.5 border border-amber-500/50 bg-amber-950/45 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-200 max-w-full">
+                            <Palette className="w-3 h-3 text-amber-400 shrink-0" />
+                            <span className="flex h-2 w-4 overflow-hidden border border-slate-700 shrink-0">
+                              {[unlockedSkin.swatchPrimary, unlockedSkin.swatchAccent, unlockedSkin.trimColor].map((hex, i) => (
+                                <span
+                                  key={i}
+                                  className="flex-1 h-full"
+                                  style={{ backgroundColor: hex }}
+                                />
+                              ))}
+                            </span>
+                            <span className="truncate">
+                              {t.skinUnlockedToastPrefix}: {t.buildingSkins[achDef.unlockSkin].name}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                      {achDef.unlockProp && (
+                        <div className="mt-1.5 inline-flex items-center gap-1.5 border border-yellow-500/55 bg-yellow-950/45 px-2 py-0.5 font-mono text-[10px] font-bold text-yellow-200 max-w-full">
+                          <Sparkles className="w-3 h-3 text-yellow-400 shrink-0" />
+                          <img
+                            src={atlas.icons[achDef.unlockProp]}
+                            alt={t.units[achDef.unlockProp].name}
+                            className="w-4 h-4 pixelated shrink-0"
+                          />
+                          <span className="truncate">
+                            {t.monumentUnlockedPrefix}: {t.units[achDef.unlockProp].name}
+                          </span>
+                        </div>
+                      )}
                       <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] font-bold tabular-nums">
                         <div>
                           <span className="text-emerald-400">
@@ -2239,6 +2439,12 @@ export default function App() {
               t={t}
               atlas={atlas}
               unit={hoveredUnitObj}
+              hourlyEarnings={liveOperatingFlow.unitHourlyEarnings[hoveredUnitObj.id]}
+              affectedUnitsCount={
+                UNITS[hoveredUnitObj.type].kind === 'building'
+                  ? getUnitsAffectedByAccessory(hoveredUnitObj, gameState.units).length
+                  : undefined
+              }
               x={hoveredCanvasUnit.x}
               y={hoveredCanvasUnit.y}
               viewportW={hoveredCanvasUnit.w}
@@ -2349,6 +2555,7 @@ export default function App() {
             atlas={atlas}
             state={gameState}
             selectedUnit={selectedUnit}
+            unitHourlyEarnings={liveOperatingFlow.unitHourlyEarnings}
             activeTab={rightTab}
             isOpen={rightPanelOpen}
             onToggleOpen={() => {
@@ -2375,6 +2582,8 @@ export default function App() {
             onOpenEncyclopedia={(cid) => handleOpenEncyclopedia(cid)}
             onOpenResearch={handleOpenResearch}
             onUpdateAutoTurnaround={handleUpdateAutoTurnaround}
+            onDispatchDisaster={handleDispatchDisaster}
+            onShutdownDisaster={handleShutdownDisaster}
           />
         )}
       </div>
@@ -2392,6 +2601,8 @@ export default function App() {
             audio.playClick();
             if (tool === 'assembly_point') {
               dismissSpotlightIfMatching(['first_accessories']);
+            } else if (tool === 'industrial_filter') {
+              dismissSpotlightIfMatching(['epa_regulation']);
             } else if (tool === 'solar_grid') {
               dismissSpotlightIfMatching(['green_tech']);
             }
@@ -2404,6 +2615,7 @@ export default function App() {
           }}
           onOpenRoadmapEra={(era) => handleOpenRoadmap(era)}
           onOpenResearch={handleOpenResearch}
+          onOpenAchievements={handleOpenAchievements}
           onToggleHaltAll={handleToggleHaltAll}
         />
       )}
@@ -2511,7 +2723,16 @@ export default function App() {
       {mode === 'PLAYING' && showAchievements && (
         <AchievementsModal
           t={t}
+          atlas={atlas}
           state={gameState}
+          onSelectSkin={handleSelectBuildingSkin}
+          onSelectPlaceProp={(propId) => {
+            audio.playClick();
+            setShowAchievements(false);
+            setActiveTool(propId);
+            setSelectedUnitId(null);
+            setRightPanelOpen(false);
+          }}
           onClose={() => {
             audio.playClick();
             setShowAchievements(false);

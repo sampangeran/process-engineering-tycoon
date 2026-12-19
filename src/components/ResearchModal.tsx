@@ -6,7 +6,9 @@ import {
   Flame,
   FlaskConical,
   GitBranch,
+  Layers,
   Lock,
+  Package,
   Shield,
   ShieldCheck,
   Wrench,
@@ -19,8 +21,10 @@ import {
   getDailyResearchPoints,
   getPlantPerks,
   getResearchSpeedMultiplier,
+  getTankStockForCommodity,
 } from '../game/simulation';
 import {
+  COMMODITIES,
   GameState,
   RESEARCH_BRANCHES,
   RESEARCH_LAB_UNLOCK_LEVEL,
@@ -114,8 +118,14 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
     ? Math.min(100, Math.round((active.progressDays / Math.max(1, active.totalDays)) * 100))
     : 0;
   const activeRemainingDays = active
-    ? Math.max(1, Math.ceil((active.totalDays - active.progressDays) / Math.max(0.1, speedMult)))
+    ? Math.max(0, Math.ceil((active.totalDays - active.progressDays) / Math.max(0.1, speedMult)))
     : 0;
+  const activeProductReq = active?.productRequired ?? 0;
+  const activeProductDeliv = active?.productDelivered ?? 0;
+  const activeProductPct =
+    active && activeProductReq > 0
+      ? Math.min(100, Math.round((activeProductDeliv / activeProductReq) * 100))
+      : 100;
 
   return (
     <div
@@ -226,38 +236,99 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
               </button>
             </div>
           ) : active && activeDef ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-cyan-500/40 bg-slate-950/70 px-3.5 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 truncate">
-                    <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-                      {t.researchActiveProject}
-                    </span>
-                    <span className="truncate font-bold text-white">
-                      {t.researchTechs[active.id].name}
-                    </span>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-cyan-300 tabular-nums">
-                    <span>{activePct}%</span>
-                    <span className="text-slate-500">·</span>
-                    <Clock className="h-3 w-3 text-slate-400" />
-                    <span>
-                      ~{activeRemainingDays} {t.researchDaysLabel}
-                    </span>
-                  </div>
+            <div className="border border-cyan-500/40 bg-slate-950/75 px-3.5 py-2.5 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 truncate">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+                    {t.researchActiveProject}
+                  </span>
+                  <span className="truncate font-bold text-white">
+                    {t.researchTechs[active.id].name}
+                  </span>
                 </div>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-xs bg-slate-800">
-                  <div
-                    className="h-full origin-left bg-cyan-400 transition-transform duration-300"
-                    style={{ transform: `scaleX(${Math.max(0.02, activePct / 100)})` }}
-                  />
+                <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-cyan-300 tabular-nums">
+                  <Clock className="h-3 w-3 text-slate-400" />
+                  <span>
+                    {activeRemainingDays > 0
+                      ? `~${activeRemainingDays} ${t.researchDaysLabel}`
+                      : t.researchCompleted}
+                  </span>
                 </div>
               </div>
+
+              {/* Dual Progress Bars: Lab Research Days + Chemical Delivery */}
+              <div
+                className={`grid gap-3 ${
+                  activeProductReq > 0 && activeDef.productCost
+                    ? 'grid-cols-1 md:grid-cols-2'
+                    : 'grid-cols-1'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
+                    <span className="text-slate-400">{t.researchDaysProgressLabel}</span>
+                    <span className="font-bold text-cyan-300">
+                      {Math.min(active.totalDays, active.progressDays).toFixed(1)} / {active.totalDays}d ({activePct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden bg-slate-800">
+                    <div
+                      className="h-full origin-left bg-cyan-400 transition-transform duration-300"
+                      style={{ transform: `scaleX(${Math.max(0.02, activePct / 100)})` }}
+                    />
+                  </div>
+                </div>
+
+                {activeProductReq > 0 && activeDef.productCost && (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[10px] tabular-nums">
+                      <span className="text-slate-400 flex items-center gap-1.5">
+                        <span
+                          className="inline-block h-2 w-2 shrink-0"
+                          style={{
+                            backgroundColor: COMMODITIES[activeDef.productCost.commodity].color,
+                          }}
+                        />
+                        <span>
+                          {t.researchProductDeliveredLabel}:{' '}
+                          {t.commodities[activeDef.productCost.commodity]}
+                        </span>
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          activeProductPct >= 100 ? 'text-emerald-300' : 'text-amber-300'
+                        }`}
+                      >
+                        {Math.round(activeProductDeliv).toLocaleString()} /{' '}
+                        {activeProductReq.toLocaleString()} t ({activeProductPct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden bg-slate-800">
+                      <div
+                        className={`h-full origin-left transition-transform duration-300 ${
+                          activeProductPct >= 100 ? 'bg-emerald-400' : 'bg-amber-400'
+                        }`}
+                        style={{
+                          transform: `scaleX(${Math.max(activeProductPct > 0 ? 0.02 : 0, activeProductPct / 100)})`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {activeProductReq > 0 && (
+                <p className="font-mono text-[10px] text-slate-400">
+                  {t.researchProductAutoDeliverHint}
+                </p>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span>{t.researchNoActiveProject}</span>
-              <span className="font-mono text-[11px] text-slate-500">{t.researchLabSpeedHint}</span>
+              <span className="font-mono text-[11px] text-slate-500">
+                {t.researchProductAutoDeliverHint}
+              </span>
             </div>
           )}
 
@@ -433,14 +504,21 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                             {copy.desc}
                           </p>
 
-                          <div className="mt-2 rounded border border-slate-800 bg-slate-950/70 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300">
+                          <div className="mt-2 border border-slate-800 bg-slate-950/70 px-2 py-1 font-mono text-[10px] font-semibold text-emerald-300">
                             {copy.effectSummary}
                           </div>
 
-                          {/* Cost (Cash + RP) & Duration + Action */}
+                          {tech.effect.unlockUnit && (
+                            <div className="mt-1.5 flex items-center gap-1.5 border border-amber-500/40 bg-amber-950/35 px-2 py-1 font-mono text-[10px] font-bold text-amber-200">
+                              <Layers className="h-3 w-3 text-amber-400 shrink-0" />
+                              <span className="truncate">{t.units[tech.effect.unlockUnit].name}</span>
+                            </div>
+                          )}
+
+                          {/* Tri-Resource Cost (Cash + RP + Chemical Quota) & Duration + Action */}
                           {!isCompleted && (
-                            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-800/80 pt-2">
-                              <div className="font-mono text-[11px] tabular-nums">
+                            <div className="mt-2.5 flex items-end justify-between gap-2 border-t border-slate-800/80 pt-2">
+                              <div className="min-w-0 font-mono text-[11px] tabular-nums space-y-0.5">
                                 <div className="flex items-center gap-1.5">
                                   <span
                                     className={
@@ -462,6 +540,33 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                                     {tech.rpCost} {t.researchRpShort}
                                   </span>
                                 </div>
+                                {tech.productCost && (() => {
+                                  const tankStock = getTankStockForCommodity(
+                                    state.units,
+                                    tech.productCost.commodity
+                                  );
+                                  const hasFullStock = tankStock >= tech.productCost.amount;
+                                  return (
+                                    <div className="flex items-center gap-1 text-[10px] text-slate-300">
+                                      <Package className="h-3 w-3 text-amber-400/80 shrink-0" />
+                                      <span className="truncate">
+                                        {tech.productCost.amount}t{' '}
+                                        {t.commodities[tech.productCost.commodity]}
+                                      </span>
+                                      <span
+                                        className={
+                                          hasFullStock
+                                            ? 'text-emerald-400 shrink-0'
+                                            : tankStock > 0
+                                              ? 'text-amber-300 shrink-0'
+                                              : 'text-slate-500 shrink-0'
+                                        }
+                                      >
+                                        ({Math.floor(tankStock)}t {t.researchProductInTanks})
+                                      </span>
+                                    </div>
+                                  );
+                                })()}
                                 <div className="text-[10px] text-slate-400">
                                   {estDays} {t.researchDaysLabel}
                                   {speedMult > 1.01 && (
@@ -473,14 +578,14 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                               </div>
 
                               {isActive ? (
-                                <span className="rounded border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300">
+                                <span className="shrink-0 border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300">
                                   {t.researchInProgress}
                                 </span>
                               ) : (
                                 <button
                                   disabled={!check.ok}
                                   onClick={() => onStartResearch(tech.id)}
-                                  className={`whitespace-nowrap rounded border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                                  className={`shrink-0 whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
                                     check.ok
                                       ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/35 cursor-pointer'
                                       : 'cursor-not-allowed border-slate-700 bg-slate-800/70 text-slate-500'

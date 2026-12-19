@@ -2,9 +2,11 @@ import React from 'react';
 import { Translations } from '../game/i18n';
 import {
   calcUtilityMultiplier,
+  getAccessoryRadius,
   getBuildingBonusMultiplier,
   getTankCapacityForUnit,
   getUnitOutputMultiplier,
+  UnitHourlyEarnings,
 } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
 import { PlacedUnit, UNITS } from '../game/types';
@@ -13,6 +15,8 @@ interface CanvasUnitTooltipProps {
   t: Translations;
   atlas: SpriteAtlas;
   unit: PlacedUnit;
+  hourlyEarnings?: UnitHourlyEarnings;
+  affectedUnitsCount?: number;
   x: number;
   y: number;
   viewportW: number;
@@ -23,6 +27,8 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
   t,
   atlas,
   unit,
+  hourlyEarnings,
+  affectedUnitsCount,
   x,
   y,
   viewportW,
@@ -30,8 +36,21 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
 }) => {
   const def = UNITS[unit.type];
   const copy = t.units[unit.type];
+  const isEarningUnit =
+    unit.type === 'export' ||
+    unit.type === 'mega_export' ||
+    unit.type === 'research_lab' ||
+    unit.type === 'rd_center';
+  const hasHourlyEarnings =
+    isEarningUnit ||
+    (!!hourlyEarnings &&
+      (hourlyEarnings.cashPerHour > 0.01 ||
+        hourlyEarnings.expPerHour > 0.01 ||
+        hourlyEarnings.rpPerHour > 0.005 ||
+        hourlyEarnings.exportedTonsPerHour > 0.01));
+
   const cardW = 296;
-  const cardH = 196;
+  const cardH = hasHourlyEarnings ? 256 : 196;
 
   const left = x + 18 + cardW > viewportW - 8 ? Math.max(8, x - cardW - 14) : x + 18;
   const top = y + 16 + cardH > viewportH - 8 ? Math.max(8, y - cardH - 12) : y + 16;
@@ -45,6 +64,11 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
     HARD_TURNAROUND: { text: t.statusHardTurnaround, cls: 'text-red-400' },
     TURNAROUND_IN_PROGRESS: { text: t.statusTurnaroundProgress, cls: 'text-amber-300' },
   }[unit.status];
+
+  const cashHr = hourlyEarnings?.cashPerHour ?? 0;
+  const expHr = hourlyEarnings?.expPerHour ?? 0;
+  const rpHr = hourlyEarnings?.rpPerHour ?? 0;
+  const tonsHr = hourlyEarnings?.exportedTonsPerHour ?? 0;
 
   return (
     <div
@@ -93,6 +117,77 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
 
       {/* Description */}
       <p className="text-[11px] text-slate-300 leading-snug mt-2">{copy.desc}</p>
+
+      {/* Support Building Effect Radius & Live Coverage */}
+      {def.kind === 'building' && def.buildingBonus && (
+        <div className="mt-2 pt-2 border-t border-slate-800 space-y-1 font-mono text-[10px] tabular-nums">
+          <div className="flex justify-between">
+            <span className="text-slate-400">{t.effectRadiusLabel}</span>
+            <span className="text-amber-300 font-bold">
+              {getAccessoryRadius(unit.type, lv).toFixed(1)} {t.tilesUnit}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-slate-400">{t.targetScopeLabel}</span>
+            <span className="text-slate-200">
+              {t.targetScopes[def.buildingBonus.effectTarget ?? 'process']}
+            </span>
+          </div>
+          {typeof affectedUnitsCount === 'number' && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">Coverage</span>
+              <span className={affectedUnitsCount > 0 ? 'text-sky-300 font-bold' : 'text-amber-400'}>
+                {affectedUnitsCount > 0
+                  ? `${affectedUnitsCount} ${t.unitsInRangeLabel}`
+                  : t.noUnitsInRangeLabel}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Real-Time Hourly Earnings Readout */}
+      {hasHourlyEarnings && (
+        <div className="mt-2 pt-2 border-t border-slate-800 space-y-1 font-mono text-[10px] tabular-nums">
+          <div className="font-sans text-[10px] font-semibold text-amber-300">
+            {t.liveHourlyEarningsTitle}
+          </div>
+          {(cashHr > 0.01 || unit.type === 'export' || unit.type === 'mega_export') && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">{t.hourlyRevenueLabel}</span>
+              <span className={cashHr > 0.01 ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
+                +${Math.round(cashHr).toLocaleString()}
+                {t.perHour}
+              </span>
+            </div>
+          )}
+          {(tonsHr > 0.01 || unit.type === 'export' || unit.type === 'mega_export') && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">{t.hourlyThroughputLabel}</span>
+              <span className={tonsHr > 0.01 ? 'text-slate-100 font-semibold' : 'text-slate-500'}>
+                {tonsHr.toFixed(1)} t{t.perHour}
+              </span>
+            </div>
+          )}
+          {(expHr > 0.01 || unit.type === 'export' || unit.type === 'mega_export') && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">{t.hourlyExpLabel}</span>
+              <span className={expHr > 0.01 ? 'text-sky-400 font-bold' : 'text-slate-500'}>
+                +{expHr >= 10 ? expHr.toFixed(1) : expHr.toFixed(2)} EXP{t.perHour}
+              </span>
+            </div>
+          )}
+          {(rpHr > 0.005 || unit.type === 'research_lab' || unit.type === 'rd_center') && (
+            <div className="flex justify-between">
+              <span className="text-slate-400">{t.hourlyRpLabel}</span>
+              <span className={rpHr > 0.005 ? 'text-cyan-300 font-bold' : 'text-slate-500'}>
+                +{rpHr.toFixed(2)} {t.researchRpShort}
+                {t.perHour}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Process Live Stats */}
       {def.kind === 'process' && (

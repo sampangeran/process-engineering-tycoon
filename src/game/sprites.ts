@@ -1,4 +1,4 @@
-import { UNIT_ORDER, UNITS, UnitTypeId } from './types';
+import { BUILDING_SKINS, BuildingSkinId, UNIT_ORDER, UNITS, UnitTypeId } from './types';
 import { buildExtraSprites, composeUpgradedSprite, SpritePrimitives } from './spritesExtra';
 
 export const TILE_W = 64;
@@ -18,6 +18,13 @@ export interface SpriteAtlas {
   units: Record<string, SpriteEntry>; // key: `${type}_${rotW}x${rotH}`
   icons: Record<UnitTypeId, string>; // data URLs for palette thumbnails (Lv 1)
   getUpgradedUnitSprite: (
+    type: UnitTypeId,
+    rotW: number,
+    rotH: number,
+    level: number
+  ) => SpriteEntry | undefined;
+  getSkinnedUnitSprite: (
+    skinId: BuildingSkinId,
     type: UnitTypeId,
     rotW: number,
     rotH: number,
@@ -776,6 +783,7 @@ export function getSpriteAtlas(): SpriteAtlas {
   }
 
   const upgradedSpriteCache = new Map<string, SpriteEntry>();
+  const skinnedSpriteCache = new Map<string, SpriteEntry>();
   const upgradedIconCache = new Map<string, string>();
 
   const getUpgradedUnitSprite = (
@@ -797,6 +805,81 @@ export function getSpriteAtlas(): SpriteAtlas {
     return composed;
   };
 
+  const getSkinnedUnitSprite = (
+    skinId: BuildingSkinId,
+    type: UnitTypeId,
+    rotW: number,
+    rotH: number,
+    level: number
+  ): SpriteEntry | undefined => {
+    const base = getUpgradedUnitSprite(type, rotW, rotH, level);
+    if (!base) return undefined;
+    if (!skinId || skinId === 'industrial_steel' || UNITS[type].kind === 'prop') {
+      return base;
+    }
+    const skin = BUILDING_SKINS[skinId];
+    if (!skin) return base;
+
+    const lv = Math.max(1, Math.min(10, Math.floor(level || 1)));
+    const cacheKey = `${skinId}_${type}_${rotW}x${rotH}_L${lv}`;
+    const hit = skinnedSpriteCache.get(cacheKey);
+    if (hit) return hit;
+
+    const { canvas, ctx } = createPixelCanvas(base.width, base.height);
+    ctx.drawImage(base.canvas, 0, 0);
+
+    // Metallic cosmetic cladding tint clipped cleanly to opaque sprite pixels
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    if (skinId === 'obsidian_stealth') {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+      ctx.fillRect(0, 0, base.width, base.height);
+    } else if (skinId === 'billionaire_gold') {
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.fillRect(0, 0, base.width, base.height);
+    } else if (skinId === 'eco_emerald') {
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.20)';
+      ctx.fillRect(0, 0, base.width, base.height);
+    } else if (skinId === 'cobalt_master') {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.21)';
+      ctx.fillRect(0, 0, base.width, base.height);
+    }
+    ctx.restore();
+
+    // Crisp skin-themed foundation accent trim along front SW & SE perimeter
+    const frontLeft = isoPt(base.anchorX, base.anchorY, 0.08, rotH - 0.04, 3);
+    const frontMid = isoPt(base.anchorX, base.anchorY, rotW - 0.04, rotH - 0.04, 3);
+    const frontRight = isoPt(base.anchorX, base.anchorY, rotW - 0.04, 0.08, 3);
+
+    ctx.save();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(frontLeft[0], frontLeft[1]);
+    ctx.lineTo(frontMid[0], frontMid[1]);
+    ctx.lineTo(frontRight[0], frontRight[1]);
+    ctx.stroke();
+
+    ctx.strokeStyle = skin.trimColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(frontLeft[0], frontLeft[1]);
+    ctx.lineTo(frontMid[0], frontMid[1]);
+    ctx.lineTo(frontRight[0], frontRight[1]);
+    ctx.stroke();
+    ctx.restore();
+
+    const entry: SpriteEntry = {
+      canvas,
+      anchorX: base.anchorX,
+      anchorY: base.anchorY,
+      width: base.width,
+      height: base.height,
+    };
+    skinnedSpriteCache.set(cacheKey, entry);
+    return entry;
+  };
+
   const getUpgradedUnitIcon = (type: UnitTypeId, level: number): string => {
     const lv = Math.max(1, Math.min(10, Math.floor(level || 1)));
     if (lv <= 1) return icons[type] ?? '';
@@ -814,6 +897,7 @@ export function getSpriteAtlas(): SpriteAtlas {
     units,
     icons,
     getUpgradedUnitSprite,
+    getSkinnedUnitSprite,
     getUpgradedUnitIcon,
     flareStack: drawFlareStackSprite(),
     padTiles: [drawConcretePadTile(0), drawConcretePadTile(1), drawConcretePadTile(2)],

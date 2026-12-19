@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Flame,
@@ -6,10 +6,18 @@ import {
   Radio,
   ShieldAlert,
   Leaf,
+  Wind,
   X,
+  PowerOff,
 } from 'lucide-react';
 import { Translations } from '../game/i18n';
-import { getEpaCleanDecayRate, getExpLevelInfo, getPlantPerks } from '../game/simulation';
+import {
+  DISASTER_BASE_CONFIG,
+  evaluateCurrentDailyOperatingFlow,
+  getEpaCleanDecayRate,
+  getExpLevelInfo,
+  getPlantPerks,
+} from '../game/simulation';
 import {
   BANKRUPTCY_NEGATIVE_DAYS,
   COMMODITIES,
@@ -20,13 +28,14 @@ import {
   UNITS,
 } from '../game/types';
 
-type WarningHelpKey = 'insolvency' | 'flaring' | 'turnaround' | 'utility';
+type WarningHelpKey = 'insolvency' | 'flaring' | 'turnaround' | 'utility' | 'emissions';
 
 interface TickerAndAlertsProps {
   t: Translations;
   state: GameState;
   onSelectHardTurnaroundUnit: (unitId: string) => void;
   onDispatchDisaster: () => void;
+  onShutdownDisaster: () => void;
   onFocusDisasterUnit: (unitId: string) => void;
   onOpenMarket?: () => void;
   onEpaGaugeClick?: () => void;
@@ -37,6 +46,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
   state,
   onSelectHardTurnaroundUnit,
   onDispatchDisaster,
+  onShutdownDisaster,
   onFocusDisasterUnit,
   onOpenMarket,
   onEpaGaugeClick,
@@ -49,6 +59,9 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
   const { market, lastReport, units, utilities, epa } = state;
   const perks = getPlantPerks(state);
   const expInfo = getExpLevelInfo(state.exp);
+  const liveFlow = useMemo(() => evaluateCurrentDailyOperatingFlow(state), [state]);
+  const emissions = liveFlow.emissions;
+
   const activeEvent = perks.marketEventsUnlocked ? market.activeEvent : null;
   const hardTurnaroundUnits = units.filter(
     (u) => UNITS[u.type].kind === 'process' && u.status === 'HARD_TURNAROUND'
@@ -57,6 +70,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
   const isThrottled =
     utilities.throttleFactor < 0.99 &&
     units.some((u) => UNITS[u.type].kind === 'process' && u.status === 'RUNNING');
+  const isOverQuota = perks.epaRegulationUnlocked && emissions.dailyOverageCo2 > 0.05;
   const hasInsolvencyRisk = state.cash < 0 || state.negativeCashDays > 0;
   const overdraftDayCount = Math.min(
     BANKRUPTCY_NEGATIVE_DAYS,
@@ -69,6 +83,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
   const hasAlerts =
     !!activeDisaster ||
     hasInsolvencyRisk ||
+    isOverQuota ||
     isFlaring ||
     hardTurnaroundUnits.length > 0 ||
     isThrottled;
@@ -78,13 +93,21 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
     if (!openWarningHelp) return;
     if (
       (openWarningHelp === 'insolvency' && !hasInsolvencyRisk) ||
+      (openWarningHelp === 'emissions' && !isOverQuota) ||
       (openWarningHelp === 'flaring' && !isFlaring) ||
       (openWarningHelp === 'turnaround' && hardTurnaroundUnits.length === 0) ||
       (openWarningHelp === 'utility' && !isThrottled)
     ) {
       setOpenWarningHelp(null);
     }
-  }, [openWarningHelp, hasInsolvencyRisk, isFlaring, hardTurnaroundUnits.length, isThrottled]);
+  }, [
+    openWarningHelp,
+    hasInsolvencyRisk,
+    isOverQuota,
+    isFlaring,
+    hardTurnaroundUnits.length,
+    isThrottled,
+  ]);
 
   // Outside click and Escape key close the open warning help popover
   useEffect(() => {
@@ -118,7 +141,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
     }
     const barRect = warningBarRef.current?.getBoundingClientRect();
     const btnRect = e.currentTarget.getBoundingClientRect();
-    const popoverWidth = Math.min(336, window.innerWidth - 24);
+    const popoverWidth = Math.min(344, window.innerWidth - 24);
     if (barRect) {
       const rawLeft = btnRect.left - barRect.left - 24;
       const clamped = Math.max(8, Math.min(barRect.width - popoverWidth - 8, rawLeft));
@@ -160,19 +183,23 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
   const epaRisk = gauge >= EPA_AUDIT_THRESHOLD && !epaCritical;
   const epaStatusText = epaCritical
     ? t.epaStatusCritical
-    : epaRisk
-      ? t.epaStatusRisk
-      : t.epaStatusClean;
-  const epaTextColor = epaCritical
-    ? 'text-red-400'
-    : epaRisk
-      ? 'text-amber-300'
-      : 'text-emerald-400';
-  const epaBarColor = epaCritical
-    ? 'bg-red-500'
-    : epaRisk
-      ? 'bg-amber-400'
-      : 'bg-emerald-400';
+    : isOverQuota
+      ? t.epaStatusOverQuota
+      : epaRisk
+        ? t.epaStatusRisk
+        : t.epaStatusClean;
+  const epaTextColor =
+    epaCritical || isOverQuota
+      ? 'text-rose-400'
+      : epaRisk
+        ? 'text-amber-300'
+        : 'text-emerald-400';
+  const epaBarColor =
+    epaCritical || isOverQuota
+      ? 'bg-rose-500'
+      : epaRisk
+        ? 'bg-amber-400'
+        : 'bg-emerald-400';
   const decayInfo = perks.epaRegulationUnlocked
     ? getEpaCleanDecayRate(state.units, state.research)
     : null;
@@ -230,6 +257,12 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
         title: 'text-red-300',
         num: 'text-red-400',
         icon: <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />,
+      },
+      emissions: {
+        border: 'border-rose-500/80',
+        title: 'text-rose-300',
+        num: 'text-emerald-400',
+        icon: <Wind className="w-4 h-4 text-rose-400 shrink-0" />,
       },
     };
     const style = accentMap[openWarningHelp];
@@ -361,6 +394,45 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 </div>
               </div>
             )}
+
+            {openWarningHelp === 'emissions' && (
+              <div className="space-y-1 font-mono text-[11px] tabular-nums">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">{t.epaFossilCo2Label}</span>
+                  <span className="text-slate-200">+{emissions.dailyFossilCo2.toFixed(1)} t/d</span>
+                </div>
+                {emissions.dailyFlaringCo2 > 0.05 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">{t.epaFlaringCo2Label}</span>
+                    <span className="text-orange-300">+{emissions.dailyFlaringCo2.toFixed(1)} t/d</span>
+                  </div>
+                )}
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">{t.epaAbatementLabel}</span>
+                  <span className="text-emerald-400">−{emissions.dailyAbatementCo2.toFixed(1)} t/d</span>
+                </div>
+                <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
+                  <span className="text-slate-300 font-semibold">{t.epaNetCo2Label} / {t.epaQuotaLabel}</span>
+                  <span className="text-rose-300 font-bold">
+                    {emissions.dailyNetCo2.toFixed(1)} / {Math.round(emissions.dailyQuotaCo2)} t/d
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">{t.epaOverageLabel}</span>
+                  <span className="text-rose-400 font-bold">+{emissions.dailyOverageCo2.toFixed(1)} t/d</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">{t.epaEscalationLabel}</span>
+                  <span className="text-amber-300 font-bold">×{emissions.fineEscalationMult.toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-400">{t.epaDailyFineLabel}</span>
+                  <span className="text-rose-400 font-bold">
+                    −${emissions.projectedOverageFine.toLocaleString()}/d
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Actionable Fix Steps */}
@@ -384,7 +456,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
 
   return (
     <div className="relative z-20 shrink-0">
-      {/* Scrolling Commodity Spot Price Ticker Strip (Unlocks at Lv 4) + Inline EPA Carbon Gauge (Lv 90 CCS Unlock) */}
+      {/* Scrolling Commodity Spot Price Ticker Strip (Unlocks at Lv 4) + Inline EPA Carbon Compliance Widget (Lv 15+) */}
       {(perks.spotVolatilityUnlocked || perks.epaRegulationUnlocked) && (
         <div
           data-tutorial-target="market-ticker"
@@ -395,7 +467,7 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
             onOpenMarket ? 'cursor-pointer' : ''
           }`}
         >
-          {/* Inline EPA Carbon Gauge (Active at Level 90+ with CCS) */}
+          {/* Inline EPA Carbon Quota & Pollution Gauge (Active at Level 15+) */}
           {perks.epaRegulationUnlocked && (
             <div
               className="relative h-full shrink-0 border-r border-slate-800"
@@ -412,31 +484,90 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 }}
                 className="flex items-center gap-2 px-3 h-full bg-slate-950/75 hover:bg-slate-950 font-mono text-[11px] tabular-nums transition-colors cursor-pointer whitespace-nowrap"
               >
-                {epaCritical || epaRisk ? (
+                {epaCritical || isOverQuota || epaRisk ? (
                   <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${epaTextColor}`} />
                 ) : (
                   <Leaf className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
                 )}
-                <span className="text-slate-400">{t.epaGaugeLabel}</span>
+                <span className="text-slate-400">CO₂</span>
+                <span className={`font-bold ${isOverQuota ? 'text-rose-400' : 'text-emerald-300'}`}>
+                  {Math.round(emissions.dailyNetCo2)}/{Math.round(emissions.dailyQuotaCo2)}t
+                </span>
+                <span className="text-slate-600">|</span>
+                <span className="text-slate-400 hidden sm:inline">{t.epaGaugeLabel}</span>
                 <span className={`font-bold ${epaTextColor}`}>{Math.round(gauge)}%</span>
-                <div className="w-12 h-1.5 bg-slate-800 overflow-hidden shrink-0">
+                <div className="w-10 h-1.5 bg-slate-800 overflow-hidden shrink-0 hidden md:block">
                   <div
                     className={`h-full origin-left ${epaBarColor}`}
                     style={{ transform: `scaleX(${Math.max(gauge > 0 ? 0.04 : 0, gauge / 100)})` }}
                   />
                 </div>
                 <span className={`text-[10px] font-bold ${epaTextColor}`}>{epaStatusText}</span>
+                {isOverQuota && emissions.fineEscalationMult > 1.01 && (
+                  <span className="px-1 py-0.25 bg-rose-500/20 border border-rose-500/50 text-rose-300 text-[9px] font-bold">
+                    ×{emissions.fineEscalationMult.toFixed(2)}
+                  </span>
+                )}
               </button>
 
               {showEpaPopover && decayInfo && (
-                <div className="absolute left-0 top-full mt-1 w-80 bg-slate-950 border border-slate-700 shadow-2xl p-3 z-50 text-xs">
+                <div className="absolute left-0 top-full mt-1 w-84 bg-slate-950 border border-slate-700 shadow-2xl p-3 z-50 text-xs">
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
                     <span className="font-display font-bold text-slate-100">{t.epaPopoverTitle}</span>
                     <span className={`font-mono font-bold tabular-nums ${epaTextColor}`}>
-                      {gauge.toFixed(1)}%
+                      {epaStatusText} · {gauge.toFixed(1)}%
                     </span>
                   </div>
 
+                  {/* Daily Carbon Quota Breakdown */}
+                  <div className="space-y-1 font-mono text-[11px] tabular-nums pb-2 mb-2 border-b border-slate-800">
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">{t.epaFossilCo2Label}</span>
+                      <span className="text-slate-200">+{emissions.dailyFossilCo2.toFixed(1)} t/d</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">{t.epaFlaringCo2Label}</span>
+                      <span className={emissions.dailyFlaringCo2 > 0.05 ? 'text-orange-300 font-semibold' : 'text-slate-500'}>
+                        +{emissions.dailyFlaringCo2.toFixed(1)} t/d
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">{t.epaAbatementLabel}</span>
+                      <span className="text-emerald-400 font-semibold">
+                        −{emissions.dailyAbatementCo2.toFixed(1)} t/d
+                      </span>
+                    </div>
+                    <div className="flex justify-between pt-1 border-t border-slate-800/70">
+                      <span className="text-slate-300 font-semibold">{t.epaNetCo2Label} / {t.epaQuotaLabel}</span>
+                      <span className={isOverQuota ? 'text-rose-400 font-bold' : 'text-emerald-300 font-bold'}>
+                        {emissions.dailyNetCo2.toFixed(1)} / {Math.round(emissions.dailyQuotaCo2)} t/d
+                      </span>
+                    </div>
+                    {isOverQuota && (
+                      <>
+                        <div className="flex justify-between">
+                          <span className="text-rose-300">{t.epaOverageLabel}</span>
+                          <span className="text-rose-400 font-bold">
+                            +{emissions.dailyOverageCo2.toFixed(1)} t/d
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">{t.epaEscalationLabel}</span>
+                          <span className="text-amber-300 font-bold">
+                            ×{emissions.fineEscalationMult.toFixed(2)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">{t.epaDailyFineLabel}</span>
+                          <span className="text-rose-400 font-bold">
+                            −${emissions.projectedOverageFine.toLocaleString()}/d
+                          </span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* 15-Day Audit & Decay Breakdown */}
                   <div className="space-y-1.5 font-mono text-[11px] tabular-nums">
                     <div className="flex justify-between">
                       <span className="text-slate-400">{t.epaNextAuditLabel}</span>
@@ -559,7 +690,9 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
           className={`flex flex-wrap items-center justify-between gap-3 px-3 py-1.5 border-b font-mono text-xs ${
             activeDisaster.status === 'ACTIVE'
               ? 'bg-rose-950/95 border-rose-500/70 text-rose-100'
-              : 'bg-sky-950/95 border-sky-500/60 text-sky-100'
+              : activeDisaster.status === 'SHUTDOWN'
+                ? 'bg-amber-950/95 border-amber-500/70 text-amber-100'
+                : 'bg-sky-950/95 border-sky-500/60 text-sky-100'
           }`}
         >
           <button
@@ -569,6 +702,8 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
           >
             {activeDisaster.status === 'REPAIRING' ? (
               <Wrench className="w-4 h-4 text-sky-400 shrink-0" />
+            ) : activeDisaster.status === 'SHUTDOWN' ? (
+              <PowerOff className="w-4 h-4 text-amber-400 shrink-0" />
             ) : activeDisaster.kind === 'mini_fire' ? (
               <Flame className="w-4 h-4 text-orange-400 shrink-0" />
             ) : (
@@ -576,7 +711,11 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
             )}
             <span
               className={`font-bold uppercase tracking-wide ${
-                activeDisaster.status === 'ACTIVE' ? 'text-rose-300' : 'text-sky-300'
+                activeDisaster.status === 'ACTIVE'
+                  ? 'text-rose-300'
+                  : activeDisaster.status === 'SHUTDOWN'
+                    ? 'text-amber-300'
+                    : 'text-sky-300'
               }`}
             >
               {t.disasterBannerPrefix}:
@@ -589,12 +728,28 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 [{t.units[disasterUnit.type].short}]
               </span>
             )}
-            <span className="text-slate-300 hidden md:inline">
-              · {t.disasterKinds[activeDisaster.kind].effect}
-            </span>
+            {activeDisaster.status === 'ACTIVE' && (
+              <span className="text-rose-200/90 hidden lg:inline tabular-nums">
+                · −${DISASTER_BASE_CONFIG[activeDisaster.kind].dailyPenalty.toLocaleString()}/d · −
+                {Math.round(DISASTER_BASE_CONFIG[activeDisaster.kind].dailyStockLossRatio * 100)}% {t.disasterStockLossLabel}
+                {(activeDisaster.totalStockLostTons ?? 0) > 0.5
+                  ? ` (−${Math.round(activeDisaster.totalStockLostTons!)}t)`
+                  : ''}
+              </span>
+            )}
+            {activeDisaster.status === 'SHUTDOWN' && (
+              <span className="text-amber-200/90 hidden md:inline">
+                · {t.disasterNeedRepairNote}
+              </span>
+            )}
+            {activeDisaster.status === 'REPAIRING' && (
+              <span className="text-sky-200/90 hidden md:inline">
+                · {t.disasterKinds[activeDisaster.kind].effect}
+              </span>
+            )}
           </button>
 
-          <div className="flex items-center gap-2.5 shrink-0 tabular-nums">
+          <div className="flex items-center gap-2 shrink-0 tabular-nums">
             {activeDisaster.status === 'ACTIVE' ? (
               <>
                 <span className="text-[11px] font-bold text-amber-300 whitespace-nowrap">
@@ -602,9 +757,34 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 </span>
                 <button
                   type="button"
+                  onClick={onShutdownDisaster}
+                  className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <PowerOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.disasterShutdownBtn}</span>
+                </button>
+                <button
+                  type="button"
                   data-tutorial-target="disaster-dispatch-btn"
                   onClick={onDispatchDisaster}
                   className="px-2.5 py-1 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Wrench className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {t.disasterDispatchBtn} (${activeDisaster.dispatchCost.toLocaleString()})
+                  </span>
+                </button>
+              </>
+            ) : activeDisaster.status === 'SHUTDOWN' ? (
+              <>
+                <span className="px-2 py-0.5 bg-amber-500/20 border border-amber-400/70 text-amber-200 font-bold text-[11px] whitespace-nowrap">
+                  {t.disasterShutdownTag}
+                </span>
+                <button
+                  type="button"
+                  data-tutorial-target="disaster-dispatch-btn"
+                  onClick={onDispatchDisaster}
+                  className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Wrench className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -621,8 +801,8 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
         </div>
       )}
 
-      {/* Operational Warning Banners (Insolvency / Flaring / Hard Turnaround / Utility Deficit) with Inline "?" Diagnostics */}
-      {(hasInsolvencyRisk || isFlaring || hardTurnaroundUnits.length > 0 || isThrottled) && (
+      {/* Operational Warning Banners (Insolvency / Emissions Over Quota / Flaring / Hard Turnaround / Utility Deficit) with Inline "?" Diagnostics */}
+      {(hasInsolvencyRisk || isOverQuota || isFlaring || hardTurnaroundUnits.length > 0 || isThrottled) && (
         <div
           ref={warningBarRef}
           className="relative flex flex-wrap items-center gap-x-5 gap-y-1 px-3 py-1.5 bg-slate-950/95 border-b border-slate-800 text-xs font-mono"
@@ -637,6 +817,23 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 'insolvency',
                 'bg-slate-900 border-red-500/60 text-red-300 hover:bg-red-500/20 hover:border-red-400',
                 'bg-red-500 border-red-300 text-slate-950'
+              )}
+            </div>
+          )}
+
+          {isOverQuota && (
+            <div className="flex items-center gap-2 text-rose-300 font-semibold tabular-nums">
+              <Wind className="w-4 h-4 text-rose-400 shrink-0" />
+              <span>
+                {t.emissionsBanner}:{' '}
+                <span className="text-rose-400 font-bold">
+                  +{emissions.dailyOverageCo2.toFixed(1)}t (−${emissions.projectedOverageFine.toLocaleString()}/d · ×{emissions.fineEscalationMult.toFixed(2)})
+                </span>
+              </span>
+              {renderHelpButton(
+                'emissions',
+                'bg-slate-900 border-rose-500/60 text-rose-300 hover:bg-rose-500/20 hover:border-rose-400',
+                'bg-rose-500 border-rose-300 text-slate-950'
               )}
             </div>
           )}
