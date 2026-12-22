@@ -1,22 +1,11 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  BarChart3,
-  Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  Flame,
-  FlaskConical,
-  Leaf,
-  Lock,
-  Maximize2,
-  MousePointerClick,
-  Radio,
-  ShieldAlert,
-  Wrench,
   X,
-} from 'lucide-react';
+} from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { getExpLevelInfo } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
@@ -115,19 +104,6 @@ export function computeLiveTutorialProgress(
   };
 }
 
-const MILESTONE_ICON: Record<
-  MilestoneTutorialId,
-  React.ComponentType<{ className?: string }>
-> = {
-  first_accessories: Wrench,
-  live_market: BarChart3,
-  disaster_response: Flame,
-  market_events: Radio,
-  land_permits: Maximize2,
-  research_lab: FlaskConical,
-  green_tech: Leaf,
-  epa_regulation: ShieldAlert,
-};
 
 const MILESTONE_SPOTLIGHT_KEYS: Record<MilestoneTutorialId, string[]> = {
   first_accessories: ['unit-assembly_point', 'shop-accessories-tab'],
@@ -150,7 +126,6 @@ const ACCENT_STYLES: Record<
     title: string;
     bulletNum: string;
     actionBtn: string;
-    iconBox: string;
   }
 > = {
   amber: {
@@ -161,7 +136,6 @@ const ACCENT_STYLES: Record<
     title: 'text-amber-300',
     bulletNum: 'text-amber-400',
     actionBtn: 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-300',
-    iconBox: 'bg-amber-950/60 border-amber-500/40 text-amber-300',
   },
   emerald: {
     border: 'border-emerald-500/80',
@@ -171,7 +145,6 @@ const ACCENT_STYLES: Record<
     title: 'text-emerald-300',
     bulletNum: 'text-emerald-400',
     actionBtn: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-300',
-    iconBox: 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300',
   },
   cyan: {
     border: 'border-cyan-500/80',
@@ -181,7 +154,6 @@ const ACCENT_STYLES: Record<
     title: 'text-cyan-300',
     bulletNum: 'text-cyan-400',
     actionBtn: 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 border-cyan-300',
-    iconBox: 'bg-cyan-950/60 border-cyan-500/40 text-cyan-300',
   },
   rose: {
     border: 'border-rose-500/85',
@@ -191,7 +163,6 @@ const ACCENT_STYLES: Record<
     title: 'text-rose-300',
     bulletNum: 'text-rose-400',
     actionBtn: 'bg-rose-500 hover:bg-rose-400 text-slate-950 border-rose-300',
-    iconBox: 'bg-rose-950/60 border-rose-500/40 text-rose-300',
   },
 };
 
@@ -537,7 +508,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
     const def = MILESTONE_TUTORIALS[activeMilestoneId];
     const copy = t.milestoneTutorials[activeMilestoneId];
     const accent = ACCENT_STYLES[def.accent];
-    const MilestoneIcon = MILESTONE_ICON[activeMilestoneId];
 
     const fallbackPosClass = targetRect
       ? ''
@@ -638,18 +608,12 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
 
               {/* Visual Header */}
               <div className="flex items-start gap-2.5">
-                {def.previewUnitId ? (
+                {def.previewUnitId && (
                   <img
                     src={atlas.icons[def.previewUnitId]}
                     alt={copy.title}
                     className="w-11 h-11 object-contain pixelated bg-slate-900 border border-slate-800 shrink-0"
                   />
-                ) : (
-                  <div
-                    className={`w-11 h-11 flex items-center justify-center border shrink-0 ${accent.iconBox}`}
-                  >
-                    <MilestoneIcon className="w-5 h-5" />
-                  </div>
                 )}
                 <div className="min-w-0 flex-1">
                   <h3 className={`font-display font-bold text-sm leading-tight ${accent.title}`}>
@@ -677,9 +641,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
               </ul>
 
               {targetRect && (
-                <div className="flex items-center gap-1.5 font-mono text-[10px] text-amber-300/90 bg-slate-900/90 border border-slate-800 px-2 py-1.5">
-                  <MousePointerClick className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.spotlightDirectClickHint}</span>
+                <div className="font-mono text-[10px] text-amber-300/90 bg-slate-900/90 border border-slate-800 px-2 py-1.5">
+                  {t.spotlightDirectClickHint}
                 </div>
               )}
             </div>
@@ -792,7 +755,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                 const def = MILESTONE_TUTORIALS[id];
                 const copy = t.milestoneTutorials[id];
                 const unlocked = isMilestoneUnlocked(id);
-                const MilestoneIcon = MILESTONE_ICON[id];
 
                 if (!unlocked) {
                   return (
@@ -800,13 +762,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                       key={id}
                       className="px-3 py-2 flex items-center justify-between gap-2 opacity-60"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-400 truncate">
-                            {copy.title}
-                          </div>
-                        </div>
+                      <div className="text-xs font-semibold text-slate-400 truncate">
+                        {copy.title}
                       </div>
                       <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap tabular-nums shrink-0">
                         {t.unlockAtLv} {def.unlockLevel}
@@ -822,24 +779,16 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                     onClick={() => onOpenMilestoneReplay(id)}
                     className="w-full px-3 py-2 hover:bg-slate-900/90 transition-colors flex items-center justify-between gap-2 text-left cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <MilestoneIcon
-                        className={`w-3.5 h-3.5 shrink-0 ${
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className={`font-mono text-[10px] font-bold tabular-nums shrink-0 ${
                           id === 'disaster_response' ? 'text-rose-400' : 'text-amber-400'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="font-mono text-[10px] font-bold text-amber-400 tabular-nums shrink-0">
-                            {t.levelShort} {def.unlockLevel}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-100 truncate">
-                            {copy.title}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                          {copy.summary}
-                        </p>
+                        }`}>
+                          {t.levelShort} {def.unlockLevel}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-100 truncate">
+                          {copy.title}
+                        </span>
                       </div>
                     </div>
                     <span className="flex items-center gap-0.5 font-mono text-[10px] font-bold text-slate-300 shrink-0 whitespace-nowrap">
@@ -892,10 +841,9 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-bold text-xs transition-colors cursor-pointer"
                   >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>{t.guideContinueBtn}</span>
+                    {t.guideContinueBtn}
                   </button>
                 </div>
               ) : (
@@ -926,9 +874,8 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                   </div>
 
                   {targetRect && (
-                    <div className="flex items-center gap-1.5 font-mono text-[10px] text-amber-300/90 bg-slate-900/90 border border-slate-800 px-2 py-1.5">
-                      <MousePointerClick className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t.spotlightDirectClickHint}</span>
+                    <div className="font-mono text-[10px] text-amber-300/90 bg-slate-900/90 border border-slate-800 px-2 py-1.5">
+                      {t.spotlightDirectClickHint}
                     </div>
                   )}
                 </div>

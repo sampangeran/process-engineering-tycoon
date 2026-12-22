@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Check, Lock, Map, X } from 'lucide-react';
+import { X } from './PixelIcons';
 import { getLevelRankTitle, Translations } from '../game/i18n';
 import { getExpLevelInfo, getPlantPerks } from '../game/simulation';
 import { getSpriteAtlas } from '../game/sprites';
@@ -89,10 +89,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
       >
         {/* Header */}
         <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Award className="w-4 h-4 text-amber-400 shrink-0" />
-            <h2 className="text-sm font-bold uppercase tracking-wide">{t.levelModalTitle}</h2>
-          </div>
+          <h2 className="text-sm font-bold uppercase tracking-wide">{t.levelModalTitle}</h2>
           <button
             onClick={onClose}
             className="p-1 text-slate-400 hover:text-slate-100 transition-colors"
@@ -314,15 +311,10 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
               >
                 {/* Level Number & Status */}
                 <div className="w-28 shrink-0">
-                  <div className="flex items-center gap-1.5 font-mono font-bold tabular-nums">
+                  <div className="font-mono font-bold tabular-nums">
                     <span className={isCurrent ? 'text-amber-400' : isUnlocked ? 'text-slate-100' : 'text-slate-400'}>
                       LV {row.level}
                     </span>
-                    {isUnlocked ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    ) : (
-                      <Lock className="w-3 h-3 text-slate-600" />
-                    )}
                   </div>
                   <div className="text-[10px] font-mono text-slate-500 tabular-nums whitespace-nowrap">
                     {row.minExp.toLocaleString()} EXP
@@ -365,12 +357,9 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                   })}
 
                   {row.landPermit && (
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 border border-amber-500/50 bg-amber-500/15 text-amber-200 font-mono text-[11px]">
-                      <Map className="w-3.5 h-3.5 text-amber-400" />
-                      <span>
-                        {t.landPermitLabel} → {row.landPermit.targetGridSize}×{row.landPermit.targetGridSize} ($
-                        {(row.landPermit.cost / 1000).toFixed(0)}k)
-                      </span>
+                    <div className="px-2.5 py-1 border border-amber-500/50 bg-amber-500/15 text-amber-200 font-mono text-[11px]">
+                      {t.landPermitLabel} → {row.landPermit.targetGridSize}×{row.landPermit.targetGridSize} ($
+                      {(row.landPermit.cost / 1000).toFixed(0)}k)
                     </div>
                   )}
 

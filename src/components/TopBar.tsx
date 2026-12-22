@@ -8,9 +8,7 @@ import {
   Menu,
   ChevronDown,
   HelpCircle,
-  BookOpen,
-  FlaskConical,
-} from 'lucide-react';
+} from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { evaluateCurrentDailyOperatingFlow, getExpLevelInfo } from '../game/simulation';
 import {
@@ -98,7 +96,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title={t.menu}
           className="flex items-center gap-2 text-slate-100 hover:text-amber-400 transition-colors shrink-0 cursor-pointer"
         >
-          <Menu className="w-4 h-4 text-slate-400" />
+          <Menu className="w-4 h-4 text-slate-400 shrink-0" />
           <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
             PROCESS ENGINEERING <span className="text-amber-400">TYCOON</span>
           </span>
@@ -335,12 +333,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
           }`}
         >
-          <FlaskConical
-            className={`w-3.5 h-3.5 shrink-0 ${
-              activeResearch ? 'text-cyan-300' : labUnlocked ? 'text-cyan-400' : 'text-slate-500'
-            }`}
-          />
-          <span className="hidden md:inline">{t.researchBtn}</span>
+          <span>{t.researchBtn}</span>
           {(hasResearchFacility || state.research.points > 0) && (
             <span className="text-[11px] font-bold text-cyan-300 tabular-nums">
               {state.research.points} {t.researchRpShort}
@@ -358,10 +351,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenEncyclopedia}
           title={t.encyclopediaTitle}
-          className="flex items-center gap-1 px-2 py-1 bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400 hover:text-amber-300 text-xs font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          className="flex items-center px-2 py-1 bg-slate-900 border border-slate-700 text-slate-200 hover:border-amber-400 hover:text-amber-300 text-xs font-mono font-semibold transition-colors cursor-pointer whitespace-nowrap"
         >
-          <BookOpen className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-          <span className="hidden xl:inline">{t.encyclopediaBtn}</span>
+          <span>{t.encyclopediaBtn}</span>
         </button>
 
         <button

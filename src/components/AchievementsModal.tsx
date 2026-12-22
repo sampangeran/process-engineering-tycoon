@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, Check, Lock, Palette, Sparkles, Trophy, X } from 'lucide-react';
+import { X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { getAchievementProgress, isSkinUnlocked, isUnitUnlocked } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
@@ -18,158 +18,34 @@ import {
   UNITS,
 } from '../game/types';
 
-interface AchievementBadgeSvgProps {
-  tier: AchievementTier;
-  category: AchievementCategory;
-  unlocked: boolean;
-  size?: number;
-}
-
 const TIER_PALETTE: Record<
   AchievementTier,
   {
-    outerStroke: string;
-    rimLight: string;
-    rimDark: string;
-    faceTop: string;
-    faceBottom: string;
-    emblem: string;
     textClass: string;
     borderClass: string;
     bgClass: string;
   }
 > = {
   bronze: {
-    outerStroke: '#92400e',
-    rimLight: '#f59e0b',
-    rimDark: '#78350f',
-    faceTop: '#b45309',
-    faceBottom: '#451a03',
-    emblem: '#fde68a',
     textClass: 'text-amber-400',
     borderClass: 'border-amber-600/50',
     bgClass: 'bg-amber-950/25',
   },
   silver: {
-    outerStroke: '#64748b',
-    rimLight: '#f8fafc',
-    rimDark: '#475569',
-    faceTop: '#cbd5e1',
-    faceBottom: '#334155',
-    emblem: '#ffffff',
     textClass: 'text-slate-200',
     borderClass: 'border-slate-400/50',
     bgClass: 'bg-slate-800/40',
   },
   gold: {
-    outerStroke: '#b45309',
-    rimLight: '#fef08a',
-    rimDark: '#a16207',
-    faceTop: '#f59e0b',
-    faceBottom: '#713f12',
-    emblem: '#fefce8',
     textClass: 'text-yellow-300',
     borderClass: 'border-yellow-500/55',
     bgClass: 'bg-yellow-950/25',
   },
   platinum: {
-    outerStroke: '#0284c7',
-    rimLight: '#e0f2fe',
-    rimDark: '#0369a1',
-    faceTop: '#38bdf8',
-    faceBottom: '#0c4a6e',
-    emblem: '#f0f9ff',
     textClass: 'text-cyan-300',
     borderClass: 'border-cyan-400/60',
     bgClass: 'bg-cyan-950/30',
   },
-};
-
-export const AchievementBadgeSvg: React.FC<AchievementBadgeSvgProps> = ({
-  tier,
-  category,
-  unlocked,
-  size = 44,
-}) => {
-  const pal = TIER_PALETTE[tier];
-  const gradId = `badge-${tier}-${category}-${unlocked ? 'on' : 'off'}`;
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 48 48"
-      className="shrink-0"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`${gradId}-rim`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor={unlocked ? pal.rimLight : '#475569'} />
-          <stop offset="100%" stopColor={unlocked ? pal.rimDark : '#1e293b'} />
-        </linearGradient>
-        <linearGradient id={`${gradId}-face`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={unlocked ? pal.faceTop : '#1e293b'} />
-          <stop offset="100%" stopColor={unlocked ? pal.faceBottom : '#0f172a'} />
-        </linearGradient>
-      </defs>
-
-      {/* Outer octagonal metallic medallion */}
-      <polygon
-        points="15,3 33,3 45,15 45,33 33,45 15,45 3,33 3,15"
-        fill={`url(#${gradId}-rim)`}
-        stroke={unlocked ? pal.outerStroke : '#334155'}
-        strokeWidth="1.5"
-      />
-
-      {/* Recessed inner plate */}
-      <polygon
-        points="17,7 31,7 41,17 41,31 31,41 17,41 7,31 7,17"
-        fill={`url(#${gradId}-face)`}
-        stroke={unlocked ? pal.rimLight : '#334155'}
-        strokeOpacity={unlocked ? 0.5 : 0.4}
-        strokeWidth="1"
-      />
-
-      {/* Category-specific geometric center emblem */}
-      <g
-        fill="none"
-        stroke={unlocked ? pal.emblem : '#64748b'}
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {category === 'finance' && (
-          <>
-            <path d="M24 14v20" />
-            <path d="M29 18.5c0-2-2.2-3-5-3s-5 1.1-5 3 2.1 2.7 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.2-5-3.2" />
-          </>
-        )}
-        {category === 'operations' && (
-          <>
-            <path d="M24 14l9 5v10l-9 5-9-5V19z" />
-            <path d="M20 24l3 3 6-6" />
-          </>
-        )}
-        {category === 'engineering' && (
-          <>
-            <circle cx="24" cy="24" r="5" />
-            <path d="M24 14v3M24 31v3M14 24h3M31 24h3M17 17l2.2 2.2M28.8 28.8L31 31M31 17l-2.2 2.2M19.2 28.8L17 31" />
-          </>
-        )}
-        {category === 'expansion' && (
-          <>
-            <path d="M16 31V21l8-6 8 6v10z" />
-            <path d="M21 31v-6h6v6" />
-          </>
-        )}
-      </g>
-
-      {/* Platinum crown notch */}
-      {tier === 'platinum' && unlocked && (
-        <polygon points="24,1 27,5 21,5" fill="#e0f2fe" />
-      )}
-    </svg>
-  );
 };
 
 interface AchievementsModalProps {
@@ -278,21 +154,13 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/85 px-5 py-3.5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded border border-yellow-500/40 bg-yellow-950/50 text-yellow-300">
-              <Trophy className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <h2 className="text-base font-bold tracking-tight text-white">
-                  {t.achievementsModalTitle}
-                </h2>
-                <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-300 tabular-nums">
-                  {unlockedIds.length}/{ACHIEVEMENT_ORDER.length}
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">{t.achievementsModalSubtitle}</p>
-            </div>
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-bold tracking-tight text-white">
+              {t.achievementsModalTitle}
+            </h2>
+            <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-300 tabular-nums">
+              {unlockedIds.length}/{ACHIEVEMENT_ORDER.length}
+            </span>
           </div>
 
           <button
@@ -332,12 +200,6 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                     key={tier}
                     className={`flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-xs tabular-nums ${pal.borderClass} ${pal.bgClass}`}
                   >
-                    <AchievementBadgeSvg
-                      tier={tier}
-                      category="operations"
-                      unlocked={tierDone > 0}
-                      size={18}
-                    />
                     <span className={`font-semibold ${pal.textClass}`}>
                       {t.achievementTiers[tier]}
                     </span>
@@ -349,8 +211,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
               })}
             </div>
 
-            <div className="flex items-center gap-3 rounded border border-slate-800 bg-slate-950/70 px-3 py-1.5 font-mono text-xs tabular-nums">
-              <Award className="h-3.5 w-3.5 text-emerald-400" />
+            <div className="flex items-center gap-2.5 rounded border border-slate-800 bg-slate-950/70 px-3 py-1.5 font-mono text-xs tabular-nums">
               <span className="text-slate-400">{t.achievementsRewardsClaimed}:</span>
               <span className="font-bold text-emerald-300">{fmtMoney(totalCashClaimed)}</span>
               <span className="text-slate-600">·</span>
@@ -391,9 +252,8 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           {/* Unlocked Trophy Showcase Shelf */}
           <div className="pt-2 border-t border-slate-800/80">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-yellow-300/90 flex items-center gap-1.5">
-                <Trophy className="h-3 w-3 text-yellow-400" />
-                <span>{t.trophyShelfTitle}</span>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-yellow-300/90">
+                {t.trophyShelfTitle}
               </span>
               <span className="font-mono text-[10px] text-slate-500 tabular-nums">
                 {unlockedIds.length} / {ACHIEVEMENT_ORDER.length}
@@ -412,22 +272,13 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                   return (
                     <div
                       key={id}
-                      title={`${copy.title} — ${copy.desc}`}
-                      className={`flex items-center gap-2 shrink-0 border px-2 py-1.5 ${pal.borderClass} ${pal.bgClass}`}
+                      className={`shrink-0 border px-2.5 py-1.5 ${pal.borderClass} ${pal.bgClass}`}
                     >
-                      <AchievementBadgeSvg
-                        tier={def.tier}
-                        category={def.category}
-                        unlocked
-                        size={30}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-white whitespace-nowrap leading-tight">
-                          {copy.title}
-                        </div>
-                        <div className="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5">
-                          {t.achievementsUnlockedDay} {unlockedMap[id]}
-                        </div>
+                      <div className="text-[11px] font-bold text-white whitespace-nowrap leading-tight">
+                        {copy.title}
+                      </div>
+                      <div className="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5">
+                        {t.achievementTiers[def.tier]} · {t.achievementsUnlockedDay} {unlockedMap[id]}
                       </div>
                     </div>
                   );
@@ -501,13 +352,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           {/* Plant-Wide Building Skins Switcher */}
           <div className="border border-slate-800 bg-slate-950/75 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Palette className="h-4 w-4 text-amber-400 shrink-0" />
-                <div>
-                  <h3 className="text-xs font-bold text-slate-100">{t.buildingSkinsTitle}</h3>
-                  <p className="text-[11px] text-slate-400">{t.buildingSkinsSubtitle}</p>
-                </div>
-              </div>
+              <h3 className="text-xs font-bold text-slate-100">{t.buildingSkinsTitle}</h3>
               <span className="font-mono text-[10px] text-amber-300 border border-amber-500/40 bg-amber-950/35 px-2 py-0.5 font-bold">
                 {t.buildingSkins[state.activeBuildingSkin].name}
               </span>
@@ -548,16 +393,12 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                       <div className="text-xs font-bold text-slate-100 leading-tight">
                         {skinCopy.name}
                       </div>
-                      <p className="mt-1 text-[10px] leading-snug text-slate-400">
-                        {skinCopy.desc}
-                      </p>
                     </div>
 
                     <div className="mt-2.5 pt-2 border-t border-slate-800/70">
                       {isEquipped ? (
-                        <div className="w-full py-1 px-2 border border-emerald-500/60 bg-emerald-950/50 text-emerald-300 font-mono text-[10px] font-bold flex items-center justify-center gap-1">
-                          <Check className="h-3 w-3" />
-                          <span>{t.skinEquippedBadge}</span>
+                        <div className="w-full py-1 px-2 border border-emerald-500/60 bg-emerald-950/50 text-emerald-300 font-mono text-[10px] font-bold text-center">
+                          {t.skinEquippedBadge}
                         </div>
                       ) : skinUnlocked ? (
                         <button
@@ -568,11 +409,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                           {t.skinEquipBtn}
                         </button>
                       ) : (
-                        <div className="flex items-center gap-1 font-mono text-[10px] text-slate-500 leading-tight">
-                          <Lock className="h-3 w-3 shrink-0" />
-                          <span className="truncate" title={reqAchTitle ?? undefined}>
-                            {t.skinLockedPrefix}: {reqAchTitle}
-                          </span>
+                        <div
+                          className="font-mono text-[10px] text-slate-500 leading-tight truncate"
+                          title={reqAchTitle ?? undefined}
+                        >
+                          {t.skinLockedPrefix}: {reqAchTitle}
                         </div>
                       )}
                     </div>
@@ -585,13 +426,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           {/* Exclusive Milestone Decorative Monuments Showcase */}
           <div className="border border-slate-800 bg-slate-950/75 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-yellow-400 shrink-0" />
-                <div>
-                  <h3 className="text-xs font-bold text-slate-100">{t.monumentShowcaseTitle}</h3>
-                  <p className="text-[11px] text-slate-400">{t.monumentShowcaseDesc}</p>
-                </div>
-              </div>
+              <h3 className="text-xs font-bold text-slate-100">{t.monumentShowcaseTitle}</h3>
               <span className="font-mono text-[10px] text-yellow-300 border border-yellow-500/40 bg-yellow-950/35 px-2 py-0.5 font-bold tabular-nums">
                 {MILESTONE_PROP_ORDER.filter((pid) => isUnitUnlocked(state, pid)).length}/
                 {MILESTONE_PROP_ORDER.length}
@@ -632,9 +467,6 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                         <div className="font-mono text-[10px] text-amber-300/90 tabular-nums mt-0.5">
                           {t.monumentFreeBadge} · {propDef.width}×{propDef.height}
                         </div>
-                        <p className="mt-1 text-[10px] leading-snug text-slate-400">
-                          {propCopy.desc}
-                        </p>
                       </div>
                     </div>
 
@@ -648,11 +480,11 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                           {t.shopAccessoriesTab} · {propCopy.short}
                         </button>
                       ) : (
-                        <div className="flex items-center gap-1 font-mono text-[10px] text-slate-500 leading-tight">
-                          <Lock className="h-3 w-3 shrink-0" />
-                          <span className="truncate" title={reqAchTitle ?? undefined}>
-                            {t.monumentLockedPrefix}: {reqAchTitle}
-                          </span>
+                        <div
+                          className="font-mono text-[10px] text-slate-500 leading-tight truncate"
+                          title={reqAchTitle ?? undefined}
+                        >
+                          {t.monumentLockedPrefix}: {reqAchTitle}
                         </div>
                       )}
                     </div>
@@ -682,20 +514,13 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
               return (
                 <div
                   key={id}
-                  className={`flex items-start gap-3.5 border p-3.5 transition ${
+                  className={`border p-3.5 transition ${
                     unlocked
                       ? `${pal.borderClass} ${pal.bgClass}`
                       : 'border-slate-800 bg-slate-950/60'
                   }`}
                 >
-                  <AchievementBadgeSvg
-                    tier={def.tier}
-                    category={def.category}
-                    unlocked={unlocked}
-                    size={48}
-                  />
-
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
@@ -719,25 +544,20 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                       </div>
 
                       {unlocked ? (
-                        <span className="flex shrink-0 items-center gap-1 whitespace-nowrap border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
-                          <Check className="h-3 w-3" />
+                        <span className="shrink-0 whitespace-nowrap border border-emerald-500/40 bg-emerald-950/60 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
                           {t.achievementsUnlockedDay} {unlockedDay}
                         </span>
                       ) : (
-                        <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-slate-500">
-                          <Lock className="h-3 w-3" />
+                        <span className="shrink-0 font-mono text-[10px] text-slate-500">
                           {t.lockedLabel}
                         </span>
                       )}
                     </div>
 
-                    <p className="mt-1.5 text-xs leading-snug text-slate-400">{copy.desc}</p>
-
                     {(def.unlockSkin || def.unlockProp) && (
                       <div className="mt-2 flex flex-wrap items-center gap-1.5">
                         {def.unlockSkin && rewardSkin && (
                           <div className="inline-flex items-center gap-1.5 border border-amber-500/40 bg-amber-950/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-200">
-                            <Palette className="h-3 w-3 text-amber-400 shrink-0" />
                             <span className="flex h-2 w-5 overflow-hidden border border-slate-700 shrink-0">
                               {[rewardSkin.swatchPrimary, rewardSkin.swatchAccent, rewardSkin.trimColor].map((hex, i) => (
                                 <span

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Hammer, X, ArrowRight, Lock, Power, PowerOff, Check, FlaskConical, Trophy } from 'lucide-react';
+import { X, ArrowRight } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { getAccessoryRadius, getExpLevelInfo, getMissingPrerequisites, isUnitUnlocked } from '../game/simulation';
 import { SpriteAtlas } from '../game/sprites';
@@ -132,8 +132,6 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
             </div>
           </div>
 
-          <p className="text-xs text-slate-200 leading-relaxed mt-2">{hoveredCopy.desc}</p>
-
           {/* Level, Achievement, or R&D Tech Lock Banner */}
           {!hoveredUnlocked && (
             <div
@@ -146,21 +144,16 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
               }`}
             >
               {hoveredDef.requiredAchievement ? (
-                <span className="flex items-center gap-1.5 font-bold">
-                  <Trophy className="w-3.5 h-3.5 shrink-0 text-amber-400" />
+                <span className="font-bold">
                   {t.monumentLockedPrefix}: {t.achievements[hoveredDef.requiredAchievement].title}
                 </span>
               ) : hoveredDef.requiredResearch ? (
-                <>
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <FlaskConical className="w-3.5 h-3.5 shrink-0" />
-                    {t.unlockViaResearch}: {t.researchTechs[hoveredDef.requiredResearch].name}
-                  </span>
-                </>
+                <span className="font-bold">
+                  {t.unlockViaResearch}: {t.researchTechs[hoveredDef.requiredResearch].name}
+                </span>
               ) : (
                 <>
-                  <span className="flex items-center gap-1.5 font-bold">
-                    <Lock className="w-3.5 h-3.5 shrink-0" />
+                  <span className="font-bold">
                     {t.unlockAtLv} {hoveredDef.unlockLevel}
                   </span>
                   <span className="text-slate-400">
@@ -180,11 +173,10 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                 return (
                   <span
                     key={reqId}
-                    className={`inline-flex items-center gap-1 font-semibold ${
+                    className={`font-semibold ${
                       met ? 'text-emerald-400' : 'text-amber-400'
                     }`}
                   >
-                    {met ? <Check className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
                     {t.units[reqId].short}
                   </span>
                 );
@@ -243,17 +235,10 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
             </div>
           )}
 
-          {/* Cosmetic Prop Info */}
-          {hoveredDef.kind === 'prop' && (
-            <div className="mt-2 pt-2 border-t border-slate-800 font-mono text-[11px] text-slate-400">
-              {hoveredDef.requiredAchievement && hoveredUnlocked ? (
-                <span className="text-amber-300 font-semibold flex items-center gap-1.5">
-                  <Trophy className="w-3.5 h-3.5 shrink-0" />
-                  {t.monumentUnlockedPrefix}: {t.achievements[hoveredDef.requiredAchievement].title}
-                </span>
-              ) : (
-                t.cosmeticPropNote
-              )}
+          {/* Milestone Monument Unlock Tag */}
+          {hoveredDef.kind === 'prop' && hoveredDef.requiredAchievement && hoveredUnlocked && (
+            <div className="mt-2 pt-2 border-t border-slate-800 font-mono text-[11px] text-amber-300 font-semibold">
+              {t.monumentUnlockedPrefix}: {t.achievements[hoveredDef.requiredAchievement].title}
             </div>
           )}
 
@@ -436,17 +421,6 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                       !unlocked ? 'grayscale opacity-35' : prereqBlocked ? 'opacity-65' : ''
                     }`}
                   />
-                  {!unlocked && (
-                    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/45">
-                      {def.requiredAchievement ? (
-                        <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                      ) : def.requiredResearch ? (
-                        <FlaskConical className="w-3.5 h-3.5 text-cyan-400" />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5 text-amber-400" />
-                      )}
-                    </div>
-                  )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-semibold truncate leading-tight">
@@ -505,10 +479,7 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                 : 'bg-slate-900 border-slate-700 text-rose-300 hover:border-rose-500/70 hover:bg-rose-950/40 cursor-pointer'
           }`}
         >
-          <span className="flex items-center gap-1 whitespace-nowrap">
-            {state.allHalted ? <Power className="w-3.5 h-3.5" /> : <PowerOff className="w-3.5 h-3.5" />}
-            <span>{state.allHalted ? t.resumeAll : t.haltAll}</span>
-          </span>
+          <span className="whitespace-nowrap">{state.allHalted ? t.resumeAll : t.haltAll}</span>
           <span className="font-mono text-[10px] text-slate-400 mt-0.5 whitespace-nowrap tabular-nums">
             {runningProcessCount}/{processUnits.length}
           </span>
@@ -517,17 +488,14 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
         <button
           type="button"
           onClick={() => onSelectTool(activeTool === 'demolish' ? null : 'demolish')}
-          title={t.demolishDesc}
+          title={t.demolishTool}
           className={`flex flex-col items-center justify-center px-3 py-1.5 border text-xs font-semibold transition-colors shrink-0 cursor-pointer min-w-[88px] ${
             activeTool === 'demolish'
               ? 'bg-red-600/25 border-red-500 text-red-200'
               : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-red-500/70 hover:text-red-300'
           }`}
         >
-          <span className="flex items-center gap-1.5 whitespace-nowrap">
-            <Hammer className="w-3.5 h-3.5 text-red-400" />
-            <span>{t.demolishTool}</span>
-          </span>
+          <span className="whitespace-nowrap text-red-300">{t.demolishTool}</span>
           <span className="font-mono text-[10px] text-slate-400 mt-0.5 whitespace-nowrap">50% CapEx</span>
         </button>
       </div>

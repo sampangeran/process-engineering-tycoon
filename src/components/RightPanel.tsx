@@ -1,25 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Power,
-  PowerOff,
-  Wrench,
-  AlertTriangle,
-  Sliders,
-  BarChart3,
-  Trash2,
-  Lock,
-  Unlock,
-  Radio,
-  PanelRightClose,
-  ArrowUpCircle,
-  ArrowRight,
-  BookOpen,
-  FlaskConical,
-  Leaf,
-  Radar,
-  ShieldAlert,
-  Flame,
-} from 'lucide-react';
+import { PanelRightClose, ArrowRight } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import {
   calcDailyWear,
@@ -223,16 +203,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               type="button"
               disabled={!canAfford}
               onClick={() => onUpgradeUnit(unit.id)}
-              className={`w-full py-1.5 px-2.5 border font-mono text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+              className={`w-full py-1.5 px-2.5 border font-mono text-xs font-bold text-center transition-colors ${
                 canAfford
                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-500 text-emerald-200 cursor-pointer'
                   : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'
               }`}
             >
-              <ArrowUpCircle className="w-3.5 h-3.5" />
-              <span>
-                {t.upgradeUnitBtn} {nextLv} (${cost.toLocaleString()})
-              </span>
+              {t.upgradeUnitBtn} {nextLv} (${cost.toLocaleString()})
             </button>
           </>
         )}
@@ -244,9 +221,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
     if (!selectedUnit) {
       return (
         <div className="p-3 space-y-4">
-          <div className="py-5 text-center space-y-1 border-b border-slate-800">
-            <div className="text-xs font-semibold text-slate-200">{t.selectUnitPrompt}</div>
-            <p className="text-[11px] text-slate-400">{t.selectUnitSub}</p>
+          <div className="py-4 text-center border-b border-slate-800">
+            <div className="text-xs font-semibold text-slate-300">{t.selectUnitPrompt}</div>
           </div>
 
           <div className="space-y-1.5 font-mono text-xs tabular-nums">
@@ -273,9 +249,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
           {state.units.length > 0 &&
             !state.units.some((u) => u.type === 'export' || u.type === 'mega_export') && (
-              <div className="p-2.5 bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{t.noExportWarning}</span>
+              <div className="p-2.5 bg-amber-500/10 border border-amber-500/40 text-amber-300 text-xs">
+                {t.noExportWarning}
               </div>
             )}
         </div>
@@ -312,19 +287,13 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             </div>
           </div>
 
-          <p className="text-xs text-slate-300">{copy.desc}</p>
-          <div className="text-[11px] font-mono text-slate-400">{t.cosmeticPropNote}</div>
-
-          <div className="pt-3 border-t border-slate-800">
+          <div className="pt-1">
             <button
               type="button"
               onClick={() => onDemolishUnit(selectedUnit.id)}
-              className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono text-center transition-colors cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>
-                {t.demolishTool} (+${refund.toLocaleString()})
-              </span>
+              {t.demolishTool} (+${refund.toLocaleString()})
             </button>
           </div>
         </div>
@@ -361,27 +330,18 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <div className="text-[11px] font-semibold text-emerald-400">
-              {t.buildingActiveBonusTitle}
-            </div>
-            <p className="text-xs text-slate-200">{copy.desc}</p>
-            <div className="flex justify-between font-mono text-[11px] text-slate-400 tabular-nums pt-1">
-              <span>{t.buildingInstalledCount}</span>
-              <span className="text-slate-100">
-                {installedCount} / {def.buildingBonus?.maxStacks ?? 4} · {Math.round(bonusMult * 100)}%
-              </span>
-            </div>
+          <div className="flex justify-between font-mono text-[11px] text-slate-400 tabular-nums">
+            <span>{t.buildingInstalledCount}</span>
+            <span className="text-slate-100">
+              {installedCount} / {def.buildingBonus?.maxStacks ?? 4} · {Math.round(bonusMult * 100)}%
+            </span>
           </div>
 
           {/* Localized Effect Radius & Live Covered Units */}
           {radiusTiles > 0 && (
             <div className="p-2.5 bg-slate-900/75 border border-amber-500/45 space-y-1.5 font-mono text-[11px] tabular-nums">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-amber-300 font-bold">
-                  <Radar className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.effectRadiusLabel}</span>
-                </span>
+                <span className="text-amber-300 font-bold">{t.effectRadiusLabel}</span>
                 <span className="text-amber-300 font-bold">
                   {radiusTiles.toFixed(1)} {t.tilesUnit}
                 </span>
@@ -417,10 +377,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
           {def.buildingBonus?.co2ScrubRate && (
             <div className="p-2.5 bg-emerald-950/35 border border-emerald-500/40 space-y-1 font-mono text-[11px] tabular-nums">
-              <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
-                <Leaf className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.inspectorCo2ScrubLabel}</span>
-              </div>
+              <div className="text-emerald-300 font-bold">{t.inspectorCo2ScrubLabel}</div>
               <div className="flex justify-between">
                 <span className="text-slate-400">{t.epaAbatementLabel}</span>
                 <span className="text-emerald-300 font-bold">
@@ -547,10 +504,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={onOpenResearch}
-                className="w-full py-1.5 px-2.5 border border-cyan-500/70 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-mono text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full py-1.5 px-2.5 border border-cyan-500/70 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 font-mono text-xs font-bold text-center transition-colors cursor-pointer"
               >
-                <FlaskConical className="w-3.5 h-3.5" />
-                <span>{t.researchOpenTreeBtn}</span>
+                {t.researchOpenTreeBtn}
               </button>
             </div>
           )}
@@ -561,12 +517,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             <button
               type="button"
               onClick={() => onDemolishUnit(selectedUnit.id)}
-              className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono text-center transition-colors cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>
-                {t.demolishTool} (+${refund.toLocaleString()})
-              </span>
+              {t.demolishTool} (+${refund.toLocaleString()})
             </button>
           </div>
         </div>
@@ -632,10 +585,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenEncyclopedia(recipeCommodity)}
-                  className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-amber-400 hover:text-amber-300 cursor-pointer"
+                  className="text-[10px] font-mono font-semibold text-amber-400 hover:text-amber-300 cursor-pointer"
                 >
-                  <BookOpen className="w-3 h-3" />
-                  <span>{t.viewRecipeBtn}</span>
+                  {t.viewRecipeBtn}
                 </button>
               )}
             </div>
@@ -654,17 +606,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wide text-[10px]">
-                {unitDisaster.status === 'REPAIRING' ? (
-                  <Wrench className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-                ) : unitDisaster.status === 'SHUTDOWN' ? (
-                  <PowerOff className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                ) : unitDisaster.kind === 'mini_fire' ? (
-                  <Flame className="w-3.5 h-3.5 text-orange-400 shrink-0" />
-                ) : (
-                  <ShieldAlert className="w-3.5 h-3.5 text-rose-400 shrink-0" />
-                )}
-                <span>{t.disasterEmergencyPanelTitle}</span>
+              <span className="font-bold uppercase tracking-wide text-[10px]">
+                {t.disasterEmergencyPanelTitle}
               </span>
               {unitDisaster.status === 'ACTIVE' && (
                 <span className="text-amber-300 font-bold text-[10px]">
@@ -700,20 +643,16 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                   <button
                     type="button"
                     onClick={onShutdownDisaster}
-                    className="w-full py-1.5 px-2.5 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full py-1.5 px-2.5 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs text-center transition-colors cursor-pointer"
                   >
-                    <PowerOff className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t.disasterShutdownBtn}</span>
+                    {t.disasterShutdownBtn}
                   </button>
                   <button
                     type="button"
                     onClick={onDispatchDisaster}
-                    className="w-full py-1.5 px-2.5 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    className="w-full py-1.5 px-2.5 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs text-center transition-colors cursor-pointer"
                   >
-                    <Wrench className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
-                    </span>
+                    {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
                   </button>
                 </div>
               </>
@@ -722,18 +661,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({
             {unitDisaster.status === 'SHUTDOWN' && (
               <>
                 <div className="text-[10px] font-bold text-amber-300">{t.disasterShutdownTag}</div>
-                <p className="font-sans text-[11px] text-amber-200/90 leading-snug">
-                  {t.disasterNeedRepairNote}
-                </p>
                 <button
                   type="button"
                   onClick={onDispatchDisaster}
-                  className="w-full py-1.5 px-2.5 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  className="w-full py-1.5 px-2.5 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs text-center transition-colors cursor-pointer"
                 >
-                  <Wrench className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
-                  </span>
+                  {t.disasterDispatchBtn} (${unitDisaster.dispatchCost.toLocaleString()})
                 </button>
               </>
             )}
@@ -756,30 +689,17 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           {selectedUnit.status !== 'HARD_TURNAROUND' &&
             selectedUnit.status !== 'TURNAROUND_IN_PROGRESS' &&
             (!unitDisaster || unitDisaster.status === 'ACTIVE') && (
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => onToggleUnitHalt(selectedUnit.id)}
-                  className={`w-full py-1.5 px-3 border font-mono text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
-                    selectedUnit.status === 'RUNNING'
-                      ? 'bg-rose-600/20 border-rose-500 text-rose-200 hover:bg-rose-600/35'
-                      : 'bg-emerald-600/25 border-emerald-500 text-emerald-200 hover:bg-emerald-600/40'
-                  }`}
-                >
-                  {selectedUnit.status === 'RUNNING' ? (
-                    <>
-                      <PowerOff className="w-3.5 h-3.5" />
-                      <span>{t.btnHalt}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Power className="w-3.5 h-3.5" />
-                      <span>{t.btnRun}</span>
-                    </>
-                  )}
-                </button>
-                <p className="text-[10px] text-slate-500 leading-snug">{t.haltNote}</p>
-              </div>
+              <button
+                type="button"
+                onClick={() => onToggleUnitHalt(selectedUnit.id)}
+                className={`w-full py-1.5 px-3 border font-mono text-xs font-bold text-center transition-colors cursor-pointer ${
+                  selectedUnit.status === 'RUNNING'
+                    ? 'bg-rose-600/20 border-rose-500 text-rose-200 hover:bg-rose-600/35'
+                    : 'bg-emerald-600/25 border-emerald-500 text-emerald-200 hover:bg-emerald-600/40'
+                }`}
+              >
+                {selectedUnit.status === 'RUNNING' ? t.btnHalt : t.btnRun}
+              </button>
             )}
         </div>
 
@@ -810,13 +730,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <span>100%</span>
               <span className="text-orange-400">120%</span>
             </div>
-
-            {loadPct > 100 && (
-              <div className="text-[11px] text-orange-300 flex items-start gap-1.5">
-                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-orange-400" />
-                <span>{t.overdriveWarning}</span>
-              </div>
-            )}
 
             <div className="space-y-1 font-mono text-[11px] tabular-nums">
               {def.isUtilityGenerator ? (
@@ -850,10 +763,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         {def.co2ScrubRate && def.co2ScrubRate > 0 && (
           <div className="pt-3 border-t border-slate-800">
             <div className="p-2.5 bg-emerald-950/35 border border-emerald-500/40 space-y-1 font-mono text-[11px] tabular-nums">
-              <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
-                <Leaf className="w-3.5 h-3.5 shrink-0" />
-                <span>{t.inspectorCo2ScrubLabel}</span>
-              </div>
+              <div className="text-emerald-300 font-bold">{t.inspectorCo2ScrubLabel}</div>
               <div className="flex justify-between">
                 <span className="text-slate-400">{t.epaAbatementLabel}</span>
                 <span className="text-emerald-300 font-bold">
@@ -960,36 +870,25 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </div>
 
           {selectedUnit.status === 'TURNAROUND_IN_PROGRESS' ? (
-            <div className="text-xs font-mono text-amber-300 flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {selectedUnit.turnaroundDaysLeft}
-                {t.turnaroundDaysRemaining}
-              </span>
+            <div className="text-xs font-mono text-amber-300">
+              {selectedUnit.turnaroundDaysLeft}
+              {t.turnaroundDaysRemaining}
             </div>
           ) : (
-            <div className="space-y-1">
-              <button
-                type="button"
-                disabled={!canTurnaround}
-                onClick={() => onInitiateTurnaround(selectedUnit.id)}
-                className={`w-full py-1.5 px-2.5 border font-mono text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
-                  selectedUnit.status === 'HARD_TURNAROUND' && canTurnaround
-                    ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white cursor-pointer'
-                    : canTurnaround
-                      ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500 text-amber-200 cursor-pointer'
-                      : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'
-                }`}
-              >
-                <Wrench className="w-3.5 h-3.5" />
-                <span>
-                  {t.initiateTurnaround} (${turnaroundCost.toLocaleString()})
-                </span>
-              </button>
-              <div className="text-[10px] font-mono text-slate-500 text-center">
-                {t.turnaroundCostHint} · {turnaroundDays}d
-              </div>
-            </div>
+            <button
+              type="button"
+              disabled={!canTurnaround}
+              onClick={() => onInitiateTurnaround(selectedUnit.id)}
+              className={`w-full py-1.5 px-2.5 border font-mono text-xs font-bold text-center transition-colors ${
+                selectedUnit.status === 'HARD_TURNAROUND' && canTurnaround
+                  ? 'bg-red-600 hover:bg-red-500 border-red-400 text-white cursor-pointer'
+                  : canTurnaround
+                    ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500 text-amber-200 cursor-pointer'
+                    : 'bg-slate-950 border-slate-800 text-slate-600 cursor-not-allowed'
+              }`}
+            >
+              {t.initiateTurnaround} (${turnaroundCost.toLocaleString()} · {turnaroundDays}d)
+            </button>
           )}
 
           {perks.autoTurnaroundUnlocked && (
@@ -1084,31 +983,26 @@ export const RightPanel: React.FC<RightPanelProps> = ({
               <button
                 type="button"
                 onClick={() => onSetTankMode(selectedUnit.id, 'HOLD')}
-                className={`py-1.5 px-2 border text-[11px] font-mono font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`py-1.5 px-2 border text-[11px] font-mono font-bold text-center transition-colors cursor-pointer ${
                   selectedUnit.tankMode === 'HOLD'
                     ? 'bg-amber-500 text-slate-950 border-amber-300'
                     : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-slate-100'
                 }`}
               >
-                <Lock className="w-3 h-3" />
-                <span>{t.tankModeHold}</span>
+                {t.tankModeHold}
               </button>
               <button
                 type="button"
                 onClick={() => onSetTankMode(selectedUnit.id, 'RELEASE')}
-                className={`py-1.5 px-2 border text-[11px] font-mono font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                className={`py-1.5 px-2 border text-[11px] font-mono font-bold text-center transition-colors cursor-pointer ${
                   selectedUnit.tankMode === 'RELEASE'
                     ? 'bg-emerald-500 text-slate-950 border-emerald-300'
                     : 'bg-slate-950 text-slate-400 border-slate-700 hover:text-slate-100'
                 }`}
               >
-                <Unlock className="w-3 h-3" />
-                <span>{t.tankModeRelease}</span>
+                {t.tankModeRelease}
               </button>
             </div>
-            <p className="text-[10px] text-slate-500 leading-snug">
-              {selectedUnit.tankMode === 'HOLD' ? t.tankHoldDesc : t.tankReleaseDesc}
-            </p>
           </div>
         )}
 
@@ -1162,9 +1056,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
         {/* Local Support Accessories Covering This Unit */}
         {coveringAccessories.length > 0 && (
           <div className="pt-3 border-t border-slate-800 space-y-1.5">
-            <div className="flex items-center gap-1.5 font-sans text-[11px] font-semibold text-sky-300">
-              <Radar className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.activeLocalPerksTitle}</span>
+            <div className="font-sans text-[11px] font-semibold text-sky-300">
+              {t.activeLocalPerksTitle}
             </div>
             <div className="flex flex-wrap gap-1 font-mono text-[10px]">
               {coveringAccessories.map((acc) => (
@@ -1184,12 +1077,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={() => onDemolishUnit(selectedUnit.id)}
-            className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="w-full py-1.5 px-3 bg-slate-900 hover:bg-red-950/60 border border-slate-700 hover:border-red-500/70 text-slate-300 hover:text-red-300 text-xs font-mono text-center transition-colors cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>
-              {t.demolishTool} (+${refund.toLocaleString()})
-            </span>
+            {t.demolishTool} (+${refund.toLocaleString()})
           </button>
         </div>
       </div>
@@ -1213,39 +1103,21 @@ export const RightPanel: React.FC<RightPanelProps> = ({
       <div className="p-3 space-y-3">
         {/* Market Variability / Events Gate Banner */}
         {!perks.spotVolatilityUnlocked ? (
-          <div className="pb-2.5 border-b border-slate-800 space-y-1">
-            <div className="flex items-center gap-1.5 font-mono font-bold text-[11px] text-amber-300">
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.marketFixedContractTitle}</span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-snug">{t.marketFixedContractDesc}</p>
+          <div className="pb-2 border-b border-slate-800 font-mono font-bold text-[11px] text-amber-300">
+            {t.marketFixedContractTitle}
           </div>
         ) : !perks.marketEventsUnlocked ? (
-          <div className="pb-2.5 border-b border-slate-800 space-y-1">
-            <div className="flex items-center gap-1.5 font-mono font-bold text-[11px] text-sky-300">
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-              <span>{t.marketEventsLockedTitle}</span>
-            </div>
-            <p className="text-[11px] text-slate-400 leading-snug">{t.marketEventsLockedDesc}</p>
+          <div className="pb-2 border-b border-slate-800 font-mono font-bold text-[11px] text-sky-300">
+            {t.marketEventsLockedTitle}
           </div>
-        ) : (
-          <div className="pb-2.5 border-b border-slate-800 text-xs">
-            <div className="flex items-center justify-between font-mono font-bold text-[11px] mb-1">
-              <span className="flex items-center gap-1.5 text-amber-300">
-                <Radio className="w-3.5 h-3.5 shrink-0" />
-                <span>{activeEvent ? t.events[activeEvent.id]?.name : t.activeEventLabel}</span>
-              </span>
-              {activeEvent && (
-                <span className="text-amber-300 tabular-nums">
-                  {activeEvent.daysLeft} {t.daysLeftLabel}
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-400 leading-snug">
-              {activeEvent ? t.events[activeEvent.id]?.desc : t.noActiveEvent}
-            </p>
+        ) : activeEvent ? (
+          <div className="pb-2 border-b border-slate-800 flex items-center justify-between font-mono font-bold text-[11px]">
+            <span className="text-amber-300">{t.events[activeEvent.id]?.name}</span>
+            <span className="text-amber-300 tabular-nums">
+              {activeEvent.daysLeft} {t.daysLeftLabel}
+            </span>
           </div>
-        )}
+        ) : null}
 
         {/* 30-Day Price Sparkline Chart */}
         <div className="space-y-1.5">
@@ -1360,27 +1232,25 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           <button
             type="button"
             onClick={() => onSetTab('inspector')}
-            className={`py-2.5 text-xs font-display font-bold tracking-wide flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+            className={`py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
               activeTab === 'inspector'
                 ? 'border-amber-400 text-amber-300 bg-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5" />
-            <span>{t.tabInspector}</span>
+            {t.tabInspector}
           </button>
           <button
             type="button"
             data-tutorial-target="market-tab"
             onClick={() => onSetTab('market')}
-            className={`py-2.5 text-xs font-display font-bold tracking-wide flex items-center justify-center gap-1.5 border-b-2 transition-colors cursor-pointer ${
+            className={`py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
               activeTab === 'market'
                 ? 'border-amber-400 text-amber-300 bg-slate-900'
                 : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>{t.tabMarket}</span>
+            {t.tabMarket}
           </button>
         </div>
 

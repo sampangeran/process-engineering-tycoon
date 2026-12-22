@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, BookOpen, Check, Lock, Search, X } from 'lucide-react';
+import { ArrowRight, Search, X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { getExpLevelInfo, getMissingPrerequisites, getUnitOutputMultiplier } from '../game/simulation';
 import { getSpriteAtlas } from '../game/sprites';
@@ -156,9 +156,8 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                 onClose();
                 onOpenRoadmapEra(getEraForLevel(uDef.unlockLevel));
               }}
-              className="shrink-0 flex items-center gap-1 px-2 py-1 text-[10px] font-mono font-bold text-amber-300 border border-slate-700 hover:border-amber-500/60 bg-slate-900 whitespace-nowrap"
+              className="shrink-0 px-2 py-1 text-[10px] font-mono font-bold text-amber-300 border border-slate-700 hover:border-amber-500/60 bg-slate-900 whitespace-nowrap cursor-pointer"
             >
-              <Lock className="w-3 h-3" />
               Lv {uDef.unlockLevel}
             </button>
           )}
@@ -227,11 +226,8 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
               return (
                 <span
                   key={reqId}
-                  className={`inline-flex items-center gap-1 ${
-                    met ? 'text-emerald-400' : 'text-amber-400'
-                  }`}
+                  className={met ? 'text-emerald-400' : 'text-amber-400'}
                 >
-                  {met && <Check className="w-3 h-3" />}
                   {t.units[reqId].short}
                 </span>
               );
@@ -254,7 +250,6 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
         {/* Header */}
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-900/70">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-amber-400" />
             <h2 className="text-sm font-bold tracking-wide uppercase">{t.encyclopediaTitle}</h2>
             <span className="text-[11px] font-mono text-slate-400 tabular-nums">
               ({COMMODITY_ORDER.length})

@@ -50,7 +50,7 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
         hourlyEarnings.exportedTonsPerHour > 0.01));
 
   const cardW = 296;
-  const cardH = hasHourlyEarnings ? 256 : 196;
+  const cardH = hasHourlyEarnings ? 210 : 148;
 
   const left = x + 18 + cardW > viewportW - 8 ? Math.max(8, x - cardW - 14) : x + 18;
   const top = y + 16 + cardH > viewportH - 8 ? Math.max(8, y - cardH - 12) : y + 16;
@@ -114,9 +114,6 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
           </div>
         </div>
       </div>
-
-      {/* Description */}
-      <p className="text-[11px] text-slate-300 leading-snug mt-2">{copy.desc}</p>
 
       {/* Support Building Effect Radius & Live Coverage */}
       {def.kind === 'building' && def.buildingBonus && (
@@ -247,15 +244,6 @@ export const CanvasUnitTooltip: React.FC<CanvasUnitTooltipProps> = ({
         </div>
       )}
 
-      {def.kind === 'prop' && (
-        <div className="mt-2 pt-2 border-t border-slate-800 text-[10px] font-mono text-slate-400">
-          {t.cosmeticPropNote}
-        </div>
-      )}
-
-      <div className="mt-2 pt-1.5 border-t border-slate-800/80 text-[10px] font-mono text-amber-400/90">
-        {t.hoverClickInspect}
-      </div>
     </div>
   );
 };

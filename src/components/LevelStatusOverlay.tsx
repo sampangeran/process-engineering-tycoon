@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Award, ChevronDown, ChevronRight, ChevronUp, Trophy } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp } from './PixelIcons';
 import { getLevelRankTitle, Translations } from '../game/i18n';
 import { evaluateCurrentDailyOperatingFlow, getExpLevelInfo } from '../game/simulation';
 import { ACHIEVEMENT_ORDER, GameState, Language } from '../game/types';
@@ -147,10 +147,7 @@ export const LevelStatusOverlay: React.FC<LevelStatusOverlayProps> = ({
               }}
               className="w-full px-2.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 hover:border-amber-400/70 flex items-center justify-between text-xs font-mono text-slate-200 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-1.5">
-                <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>{t.overlayOpenRoadmap}</span>
-              </span>
+              <span>{t.overlayOpenRoadmap}</span>
               <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
           </div>
@@ -206,9 +203,8 @@ export const LevelStatusOverlay: React.FC<LevelStatusOverlayProps> = ({
               className="w-full p-2 hover:bg-slate-900 transition-colors text-left space-y-1.5 cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-mono font-semibold text-slate-100">
-                  <Trophy className="w-3.5 h-3.5 text-yellow-400 shrink-0" />
-                  <span>{t.overlayOpenAchievements}</span>
+                <span className="text-xs font-mono font-semibold text-slate-100">
+                  {t.overlayOpenAchievements}
                 </span>
                 <span className="flex items-center gap-1 font-mono text-xs font-bold text-yellow-300 tabular-nums">
                   <span>

@@ -1,15 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  Flame,
-  Wrench,
-  Radio,
-  ShieldAlert,
-  Leaf,
-  Wind,
-  X,
-  PowerOff,
-} from 'lucide-react';
+import { X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import {
   DISASTER_BASE_CONFIG,
@@ -232,37 +222,32 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
 
     const accentMap: Record<
       WarningHelpKey,
-      { border: string; title: string; num: string; icon: React.ReactNode }
+      { border: string; title: string; num: string }
     > = {
       utility: {
         border: 'border-amber-500/80',
         title: 'text-amber-300',
         num: 'text-amber-400',
-        icon: <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />,
       },
       flaring: {
         border: 'border-orange-500/80',
         title: 'text-orange-300',
         num: 'text-orange-400',
-        icon: <Flame className="w-4 h-4 text-orange-400 shrink-0" />,
       },
       turnaround: {
         border: 'border-rose-500/80',
         title: 'text-rose-300',
         num: 'text-rose-400',
-        icon: <Wrench className="w-4 h-4 text-rose-400 shrink-0" />,
       },
       insolvency: {
         border: 'border-red-500/85',
         title: 'text-red-300',
         num: 'text-red-400',
-        icon: <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />,
       },
       emissions: {
         border: 'border-rose-500/80',
         title: 'text-rose-300',
         num: 'text-emerald-400',
-        icon: <Wind className="w-4 h-4 text-rose-400 shrink-0" />,
       },
     };
     const style = accentMap[openWarningHelp];
@@ -289,12 +274,9 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
       >
         {/* Header */}
         <div className="px-3 py-2 bg-slate-900/85 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {style.icon}
-            <span className={`font-display font-bold text-xs truncate ${style.title}`}>
-              {copy.title}
-            </span>
-          </div>
+          <span className={`font-display font-bold text-xs truncate ${style.title}`}>
+            {copy.title}
+          </span>
           <button
             type="button"
             onClick={() => setOpenWarningHelp(null)}
@@ -484,11 +466,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 }}
                 className="flex items-center gap-2 px-3 h-full bg-slate-950/75 hover:bg-slate-950 font-mono text-[11px] tabular-nums transition-colors cursor-pointer whitespace-nowrap"
               >
-                {epaCritical || isOverQuota || epaRisk ? (
-                  <ShieldAlert className={`w-3.5 h-3.5 shrink-0 ${epaTextColor}`} />
-                ) : (
-                  <Leaf className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-                )}
                 <span className="text-slate-400">CO₂</span>
                 <span className={`font-bold ${isOverQuota ? 'text-rose-400' : 'text-emerald-300'}`}>
                   {Math.round(emissions.dailyNetCo2)}/{Math.round(emissions.dailyQuotaCo2)}t
@@ -619,11 +596,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                       </span>
                     </div>
                   </div>
-
-                  <div className="mt-2.5 pt-2 border-t border-slate-800 space-y-1 text-[10px] text-slate-400 leading-snug">
-                    <p>{t.epaThresholdNote}</p>
-                    <p className="text-amber-300/90">{t.epaCriticalNote}</p>
-                  </div>
                 </div>
               )}
             </div>
@@ -637,11 +609,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                   : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
               }`}
             >
-              <Radio
-                className={`w-3.5 h-3.5 shrink-0 ${
-                  activeEvent.id === 'market_crash' ? 'text-rose-400' : 'text-amber-400'
-                }`}
-              />
               <span>{t.events[activeEvent.id]?.name ?? activeEvent.id}</span>
               <span
                 className={`tabular-nums ${
@@ -700,15 +667,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
             onClick={() => onFocusDisasterUnit(activeDisaster.unitId)}
             className="flex flex-wrap items-center gap-2 text-left hover:underline underline-offset-2 cursor-pointer"
           >
-            {activeDisaster.status === 'REPAIRING' ? (
-              <Wrench className="w-4 h-4 text-sky-400 shrink-0" />
-            ) : activeDisaster.status === 'SHUTDOWN' ? (
-              <PowerOff className="w-4 h-4 text-amber-400 shrink-0" />
-            ) : activeDisaster.kind === 'mini_fire' ? (
-              <Flame className="w-4 h-4 text-orange-400 shrink-0" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-            )}
             <span
               className={`font-bold uppercase tracking-wide ${
                 activeDisaster.status === 'ACTIVE'
@@ -737,16 +695,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                   : ''}
               </span>
             )}
-            {activeDisaster.status === 'SHUTDOWN' && (
-              <span className="text-amber-200/90 hidden md:inline">
-                · {t.disasterNeedRepairNote}
-              </span>
-            )}
-            {activeDisaster.status === 'REPAIRING' && (
-              <span className="text-sky-200/90 hidden md:inline">
-                · {t.disasterKinds[activeDisaster.kind].effect}
-              </span>
-            )}
           </button>
 
           <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -758,21 +706,17 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                 <button
                   type="button"
                   onClick={onShutdownDisaster}
-                  className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400 text-amber-200 font-display font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <PowerOff className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.disasterShutdownBtn}</span>
+                  {t.disasterShutdownBtn}
                 </button>
                 <button
                   type="button"
                   data-tutorial-target="disaster-dispatch-btn"
                   onClick={onDispatchDisaster}
-                  className="px-2.5 py-1 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 bg-rose-500 hover:bg-rose-400 border border-rose-300 text-slate-950 font-display font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Wrench className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {t.disasterDispatchBtn} (${activeDisaster.dispatchCost.toLocaleString()})
-                  </span>
+                  {t.disasterDispatchBtn} (${activeDisaster.dispatchCost.toLocaleString()})
                 </button>
               </>
             ) : activeDisaster.status === 'SHUTDOWN' ? (
@@ -784,12 +728,9 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
                   type="button"
                   data-tutorial-target="disaster-dispatch-btn"
                   onClick={onDispatchDisaster}
-                  className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display font-bold text-xs transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Wrench className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {t.disasterDispatchBtn} (${activeDisaster.dispatchCost.toLocaleString()})
-                  </span>
+                  {t.disasterDispatchBtn} (${activeDisaster.dispatchCost.toLocaleString()})
                 </button>
               </>
             ) : (
@@ -809,7 +750,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
         >
           {hasInsolvencyRisk && (
             <div className="flex items-center gap-2 text-red-400 font-bold tabular-nums">
-              <ShieldAlert className="w-4 h-4 text-red-500 shrink-0" />
               <span>
                 {t.insolvencyBanner}: {overdraftDayCount}/{BANKRUPTCY_NEGATIVE_DAYS}d
               </span>
@@ -823,7 +763,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
 
           {isOverQuota && (
             <div className="flex items-center gap-2 text-rose-300 font-semibold tabular-nums">
-              <Wind className="w-4 h-4 text-rose-400 shrink-0" />
               <span>
                 {t.emissionsBanner}:{' '}
                 <span className="text-rose-400 font-bold">
@@ -840,7 +779,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
 
           {isFlaring && (
             <div className="flex items-center gap-2 text-red-300 font-semibold">
-              <Flame className="w-4 h-4 text-orange-500 shrink-0" />
               <span>
                 {t.flaringBanner}:{' '}
                 <span className="text-orange-300 tabular-nums">
@@ -860,12 +798,9 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
               <button
                 type="button"
                 onClick={() => onSelectHardTurnaroundUnit(hardTurnaroundUnits[0].id)}
-                className="flex items-center gap-2 text-rose-300 hover:text-rose-200 underline underline-offset-2 font-semibold cursor-pointer"
+                className="text-rose-300 hover:text-rose-200 underline underline-offset-2 font-semibold cursor-pointer"
               >
-                <Wrench className="w-3.5 h-3.5 text-red-500 shrink-0" />
-                <span>
-                  {t.turnaroundBanner} ({hardTurnaroundUnits.length})
-                </span>
+                {t.turnaroundBanner} ({hardTurnaroundUnits.length})
               </button>
               {renderHelpButton(
                 'turnaround',
@@ -877,7 +812,6 @@ export const TickerAndAlerts: React.FC<TickerAndAlertsProps> = ({
 
           {isThrottled && (
             <div className="flex items-center gap-2 text-amber-300 font-semibold">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               <span>
                 {t.throttleBanner}:{' '}
                 <span className="tabular-nums">{Math.round(utilities.throttleFactor * 100)}%</span>

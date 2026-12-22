@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpCircle, Maximize2, Trash2, Wrench, X } from 'lucide-react';
+import { ArrowRight, X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import {
   getBuildingBonusMultiplier,
@@ -48,7 +48,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
   onConfirm,
 }) => {
   let title = '';
-  let desc = '';
   let confirmLabel = t.confirmProceed;
   let cashDelta = 0;
   let expBonus = 0;
@@ -65,7 +64,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
     const info = getNextLandExpansionInfo(state);
     if (info.atMaxSize || !info.nextPermit || info.lockedByLevel) return null;
     title = t.confirmExpandTitle;
-    desc = t.confirmExpandDesc;
     confirmLabel = t.confirmExpandBtn;
     cashDelta = -info.cost;
     expBonus = EXP_REWARDS.expandPad;
@@ -82,7 +80,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
     if (action.kind === 'turnaround') {
       const cost = getUnitTurnaroundCost(state, unit.type);
       title = t.confirmTurnaroundTitle;
-      desc = t.confirmTurnaroundDesc;
       confirmLabel = t.confirmTurnaroundBtn;
       cashDelta = -cost;
       expBonus = EXP_REWARDS.turnaroundComplete;
@@ -94,7 +91,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
       const cost = getUnitUpgradeCost(unit.type, curLv);
       nextUnitSprite = atlas.getUpgradedUnitIcon(unit.type, nextLv);
       title = t.confirmUpgradeTitle;
-      desc = t.confirmUpgradeDesc;
       confirmLabel = `${t.upgradeUnitBtn} ${nextLv}`;
       cashDelta = -cost;
       expBonus = EXP_REWARDS.upgradePerLevel * nextLv;
@@ -114,7 +110,6 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
     } else {
       const refund = Math.round(def.capEx * DEMOLISH_REFUND_RATIO);
       title = t.confirmDemolishTitle;
-      desc = t.confirmDemolishDesc;
       confirmLabel = t.confirmDemolishBtn;
       cashDelta = refund;
       accent = 'rose';
@@ -144,13 +139,7 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
       >
         {/* Header */}
         <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            {action.kind === 'expand' && <Maximize2 className="w-4 h-4 text-amber-400 shrink-0" />}
-            {action.kind === 'turnaround' && <Wrench className="w-4 h-4 text-amber-400 shrink-0" />}
-            {action.kind === 'upgrade' && <ArrowUpCircle className="w-4 h-4 text-emerald-400 shrink-0" />}
-            {action.kind === 'demolish' && <Trash2 className="w-4 h-4 text-rose-400 shrink-0" />}
-            <h2 className="font-display font-bold text-sm text-slate-100 truncate">{title}</h2>
-          </div>
+          <h2 className="font-display font-bold text-sm text-slate-100 truncate">{title}</h2>
 
           <button
             type="button"
@@ -192,10 +181,9 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
               {statDeltaLine && (
                 <div className="font-mono text-[11px] text-slate-200 tabular-nums">{statDeltaLine}</div>
               )}
-              <p className="text-xs text-slate-400">{desc}</p>
             </div>
           ) : (
-            <div className="flex items-start gap-3">
+            <div className="flex items-center gap-3">
               {unitSprite && (
                 <img
                   src={unitSprite}
@@ -203,19 +191,15 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
                   className="w-12 h-12 object-contain pixelated bg-slate-950 border border-slate-700 shrink-0"
                 />
               )}
-              <div className="space-y-1 min-w-0">
-                {detailLine && (
-                  <div className="font-mono text-xs font-bold text-amber-300">{detailLine}</div>
-                )}
-                <p className="text-xs text-slate-300 leading-relaxed">{desc}</p>
-              </div>
+              {detailLine && (
+                <div className="font-mono text-xs font-bold text-amber-300 min-w-0">{detailLine}</div>
+              )}
             </div>
           )}
 
           {warningLine && (
-            <div className="p-2.5 bg-rose-500/15 border border-rose-500/60 text-xs text-rose-200 flex items-start gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-              <span>{warningLine}</span>
+            <div className="p-2.5 bg-rose-500/15 border border-rose-500/60 text-xs text-rose-200">
+              {warningLine}
             </div>
           )}
 

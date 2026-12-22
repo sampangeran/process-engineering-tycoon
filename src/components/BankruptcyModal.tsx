@@ -1,5 +1,4 @@
 import React from 'react';
-import { AlertOctagon, RotateCcw, Home } from 'lucide-react';
 import { Translations } from '../game/i18n';
 import { GameState } from '../game/types';
 
@@ -20,16 +19,10 @@ export const BankruptcyModal: React.FC<BankruptcyModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-slate-900 border-2 border-red-500 shadow-2xl p-6 space-y-5">
-        <div className="flex items-start gap-3 pb-4 border-b border-slate-800">
-          <div className="p-2 bg-red-600/20 border border-red-500 text-red-400 shrink-0">
-            <AlertOctagon className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="font-display font-bold text-lg text-red-400 tracking-wide">
-              {t.bankruptTitle}
-            </h2>
-            <p className="text-xs text-slate-300 mt-1 leading-relaxed">{t.bankruptSubtitle}</p>
-          </div>
+        <div className="pb-3 border-b border-slate-800">
+          <h2 className="font-display font-bold text-lg text-red-400 tracking-wide">
+            {t.bankruptTitle}
+          </h2>
         </div>
 
         {/* Financial Breakdown Stats */}
@@ -80,18 +73,16 @@ export const BankruptcyModal: React.FC<BankruptcyModalProps> = ({
           <button
             type="button"
             onClick={onRestart}
-            className="py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>{t.restartSandbox}</span>
+            {t.restartSandbox}
           </button>
           <button
             type="button"
             onClick={onReturnTitle}
-            className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-display font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-display font-bold text-sm transition-colors cursor-pointer"
           >
-            <Home className="w-4 h-4" />
-            <span>{t.returnTitle}</span>
+            {t.returnTitle}
           </button>
         </div>
       </div>
