@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Portable relative asset paths so deployments work identically on
+    // GitHub Pages subpaths (/repo-name/), Vercel, Netlify, and Cloudflare Pages.
+    base: './',
     plugins: [
       react(),
       tailwindcss(),
