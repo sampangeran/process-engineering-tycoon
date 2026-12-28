@@ -80,27 +80,30 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl h-[84vh] max-h-[740px] bg-slate-950 border border-slate-700 shadow-2xl flex flex-col overflow-hidden text-slate-100"
+        className="w-full max-w-4xl h-[100dvh] sm:h-[84vh] sm:max-h-[740px] bg-slate-950 border-0 sm:border border-slate-700 shadow-2xl flex flex-col overflow-hidden text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/70 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold uppercase tracking-wide">{t.levelModalTitle}</h2>
+        {/* Compact Pinned Header */}
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between gap-3 shrink-0">
+          <h2 className="text-sm font-bold uppercase tracking-wide truncate">{t.levelModalTitle}</h2>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-100 transition-colors"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer shrink-0"
             title={t.levelCloseBtn}
+            aria-label={t.levelCloseBtn}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Current Rank + Progress + Cumulative Perks */}
-        <div className="px-4 py-3 border-b border-slate-800 bg-slate-900/40 space-y-2.5">
+        {/* Unified Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto hud-scroll">
+          {/* Current Rank + Progress + Cumulative Perks */}
+          <div className="px-3.5 py-3 sm:px-4 border-b border-slate-800 bg-slate-900/40 space-y-2.5">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-baseline gap-2.5">
               <span className="font-mono text-base font-bold text-amber-400 tabular-nums">
@@ -244,15 +247,15 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
         )}
 
         {/* Era Tabs + Type Filters */}
-        <div className="px-4 py-2 border-b border-slate-800 bg-slate-900/60 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-1">
+        <div className="px-3.5 py-2.5 sm:px-4 sm:py-2 border-b border-slate-800 bg-slate-900/60 space-y-2 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {ERAS.map((era) => {
               const active = selectedEra === era;
               return (
                 <button
                   key={era}
                   onClick={() => setSelectedEra(era)}
-                  className={`px-2.5 py-1 text-xs font-semibold border transition-colors whitespace-nowrap ${
+                  className={`min-h-[34px] shrink-0 px-2.5 py-1 text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-amber-500 text-slate-950 border-amber-400'
                       : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-600'
@@ -267,7 +270,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-1 text-[11px]">
+          <div className="flex items-center gap-1 overflow-x-auto no-scrollbar text-[11px]">
             {(
               [
                 ['all', t.levelFilterAll],
@@ -279,7 +282,7 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
               <button
                 key={id}
                 onClick={() => setFilter(id)}
-                className={`px-2 py-1 font-medium border transition-colors whitespace-nowrap ${
+                className={`min-h-[34px] shrink-0 px-2.5 py-1 font-medium border transition-colors whitespace-nowrap cursor-pointer ${
                   filter === id
                     ? 'border-sky-500 bg-sky-500/15 text-sky-300'
                     : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
@@ -291,17 +294,27 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Level List */}
-        <div className="flex-1 overflow-y-auto divide-y divide-slate-800/70">
+        {/* Level List */}
+        <div className="divide-y divide-slate-800/70">
           {eraRows.map((row) => {
             const isCurrent = row.level === levelInfo.level;
             const isUnlocked = row.level <= levelInfo.level;
             const isNext = row.level === levelInfo.level + 1;
 
+            const statusBadge = isCurrent ? (
+              <span className="text-amber-400 font-bold">{t.levelStatusCurrent}</span>
+            ) : isUnlocked ? (
+              <span className="text-emerald-500">{t.levelStatusUnlocked}</span>
+            ) : isNext ? (
+              <span className="text-sky-400 font-bold">{t.levelStatusNext}</span>
+            ) : (
+              <span className="text-slate-600">{t.levelStatusLocked}</span>
+            );
+
             return (
               <div
                 key={row.level}
-                className={`px-4 py-2.5 flex items-center gap-4 text-xs ${
+                className={`px-3.5 py-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-xs ${
                   isCurrent
                     ? 'bg-amber-500/10 border-l-2 border-l-amber-400'
                     : isNext
@@ -309,15 +322,20 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                       : 'border-l-2 border-l-transparent'
                 }`}
               >
-                {/* Level Number & Status */}
-                <div className="w-28 shrink-0">
-                  <div className="font-mono font-bold tabular-nums">
-                    <span className={isCurrent ? 'text-amber-400' : isUnlocked ? 'text-slate-100' : 'text-slate-400'}>
-                      LV {row.level}
-                    </span>
+                {/* Level Number & Mobile Inline Status */}
+                <div className="flex items-center justify-between gap-2 sm:block sm:w-28 sm:shrink-0">
+                  <div className="flex items-baseline gap-2 sm:block">
+                    <div className="font-mono font-bold tabular-nums">
+                      <span className={isCurrent ? 'text-amber-400' : isUnlocked ? 'text-slate-100' : 'text-slate-400'}>
+                        LV {row.level}
+                      </span>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-500 tabular-nums whitespace-nowrap">
+                      {row.minExp.toLocaleString()} EXP
+                    </div>
                   </div>
-                  <div className="text-[10px] font-mono text-slate-500 tabular-nums whitespace-nowrap">
-                    {row.minExp.toLocaleString()} EXP
+                  <div className="sm:hidden shrink-0 font-mono text-[10px] uppercase tracking-wider">
+                    {statusBadge}
                   </div>
                 </div>
 
@@ -398,21 +416,14 @@ export const LevelRoadmapModal: React.FC<LevelRoadmapModalProps> = ({
                     )}
                 </div>
 
-                {/* Status Tag */}
-                <div className="shrink-0 font-mono text-[10px] uppercase tracking-wider">
-                  {isCurrent ? (
-                    <span className="text-amber-400 font-bold">{t.levelStatusCurrent}</span>
-                  ) : isUnlocked ? (
-                    <span className="text-emerald-500">{t.levelStatusUnlocked}</span>
-                  ) : isNext ? (
-                    <span className="text-sky-400 font-bold">{t.levelStatusNext}</span>
-                  ) : (
-                    <span className="text-slate-600">{t.levelStatusLocked}</span>
-                  )}
+                {/* Desktop Status Tag */}
+                <div className="hidden sm:block shrink-0 font-mono text-[10px] uppercase tracking-wider">
+                  {statusBadge}
                 </div>
               </div>
             );
           })}
+        </div>
         </div>
       </div>
     </div>

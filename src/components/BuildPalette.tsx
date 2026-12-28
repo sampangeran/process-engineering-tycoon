@@ -92,9 +92,9 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
 
   return (
     <section className="relative z-30 bg-slate-950 border-t border-slate-800 shrink-0 select-none">
-      {/* Upward-Anchored Engineering Popover */}
+      {/* Upward-Anchored Engineering Popover (Desktop Hover Only) */}
       {hoveredUnit && hoveredDef && hoveredCopy && (
-        <div className="pointer-events-none absolute bottom-full left-3 mb-2 w-[380px] max-w-[calc(100vw-24px)] bg-slate-950/97 border border-slate-600 shadow-2xl p-3.5 z-50">
+        <div className="hidden md:block pointer-events-none absolute bottom-full left-3 mb-2 w-[380px] max-w-[calc(100vw-24px)] bg-slate-950/97 border border-slate-600 shadow-2xl p-3.5 z-50">
           <div className="flex items-start gap-3 pb-2.5 border-b border-slate-800">
             <img
               src={atlas.icons[hoveredUnit]}
@@ -263,8 +263,8 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
       )}
 
       {/* Top Row: Mode Toggle + Sub-Category Tabs + Active Tool Cancel */}
-      <div className="px-3 py-1.5 border-b border-slate-800/90 flex items-center justify-between gap-3 bg-slate-900/70">
-        <div className="flex items-center gap-2 overflow-x-auto hud-scroll">
+      <div className="px-2.5 sm:px-3 py-1.5 border-b border-slate-800/90 flex items-center justify-between gap-2 sm:gap-3 bg-slate-900/70">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           {/* Primary Shop Mode Toggle */}
           <div className="flex items-center bg-slate-950 border border-slate-700 p-0.5 shrink-0">
             <button
@@ -345,8 +345,8 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
       </div>
 
       {/* Main Horizontal Unit Strip + Pinned Halt All + Demolish */}
-      <div className="px-3 py-2 flex items-center gap-2">
-        <div className="flex-1 flex items-center gap-2 overflow-x-auto hud-scroll pb-0.5">
+      <div className="px-2.5 sm:px-3 py-2 flex items-center gap-1.5 sm:gap-2">
+        <div className="flex-1 flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar">
           {visibleUnits.map((unitId) => {
             const def = UNITS[unitId];
             const copy = t.units[unitId];
@@ -393,7 +393,7 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
                 }}
                 onMouseEnter={() => setHoveredUnit(unitId)}
                 onMouseLeave={() => setHoveredUnit((prev) => (prev === unitId ? null : prev))}
-                className={`relative flex items-center gap-2 px-2 py-1.5 border text-left transition-colors shrink-0 w-[168px] cursor-pointer ${
+                className={`relative flex items-center gap-2 px-2 py-1.5 border text-left transition-colors shrink-0 w-[152px] sm:w-[168px] cursor-pointer ${
                   !unlocked
                     ? def.requiredAchievement
                       ? 'bg-slate-950/90 border-amber-800/70 text-slate-400 hover:border-amber-400/80 opacity-85'
@@ -471,7 +471,7 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
           type="button"
           onClick={onToggleHaltAll}
           disabled={processUnits.length === 0}
-          className={`flex flex-col items-center justify-center px-2.5 py-1.5 border text-xs font-semibold transition-colors shrink-0 min-w-[84px] ${
+          className={`flex flex-col items-center justify-center px-2 sm:px-2.5 py-1.5 border text-[11px] sm:text-xs font-semibold transition-colors shrink-0 min-w-[68px] sm:min-w-[84px] ${
             processUnits.length === 0
               ? 'bg-slate-900/50 border-slate-800 text-slate-600 cursor-not-allowed'
               : state.allHalted
@@ -489,7 +489,7 @@ export const BuildPalette: React.FC<BuildPaletteProps> = ({
           type="button"
           onClick={() => onSelectTool(activeTool === 'demolish' ? null : 'demolish')}
           title={t.demolishTool}
-          className={`flex flex-col items-center justify-center px-3 py-1.5 border text-xs font-semibold transition-colors shrink-0 cursor-pointer min-w-[88px] ${
+          className={`flex flex-col items-center justify-center px-2 sm:px-3 py-1.5 border text-[11px] sm:text-xs font-semibold transition-colors shrink-0 cursor-pointer min-w-[68px] sm:min-w-[88px] ${
             activeTool === 'demolish'
               ? 'bg-red-600/25 border-red-500 text-red-200'
               : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-red-500/70 hover:text-red-300'

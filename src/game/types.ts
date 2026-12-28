@@ -397,6 +397,7 @@ export type AchievementCategory = 'finance' | 'operations' | 'engineering' | 'ex
 
 export type AchievementId =
   | 'first_profit'
+  | 'production_1k'
   | 'zero_flare_milestone'
   | 'automated_plant'
   | 'first_breakthrough'
@@ -408,10 +409,13 @@ export type AchievementId =
   | 'crisis_responder'
   | 'clean_skies_30'
   | 'redline_overdrive'
+  | 'production_25k'
   | 'exporter_10k'
   | 'peak_engineering'
   | 'survive_1yr'
   | 'millionaire'
+  | 'profit_streak_30d'
+  | 'crash_veteran_3'
   | 'efficiency_10d'
   | 'full_petrochem_chain'
   | 'revenue_25m'
@@ -463,6 +467,9 @@ export interface AchievementState {
   maxCleanAuditStreak: number;
   hdpeNoTurnaroundTons: number;
   maxHdpeNoTurnaroundTons: number;
+  totalProducedTons: number;
+  profitableStreak: number;
+  maxProfitableStreak: number;
   totalRewardCash: number;
   totalRewardExp: number;
 }
@@ -561,6 +568,32 @@ export interface SavePayload {
   rotation: Rotation;
   language: Language;
   muted: boolean;
+}
+
+export type SaveSlotId = 1 | 2 | 3;
+
+export const SAVE_SLOT_IDS: SaveSlotId[] = [1, 2, 3];
+
+export interface SaveSlotSummary {
+  slotId: SaveSlotId;
+  savedAt: number;
+  day: number;
+  cash: number;
+  unitCount: number;
+  level: number;
+  gridSize: number;
+  achievementsUnlocked: number;
+}
+
+export interface SaveSlotRecord {
+  slotId: SaveSlotId;
+  payload: SavePayload;
+  summary: SaveSlotSummary;
+}
+
+export interface SaveSlotsStore {
+  version: number;
+  slots: Record<SaveSlotId, SaveSlotRecord | null>;
 }
 
 // Core Economic & Scaling Constants
@@ -2798,6 +2831,7 @@ export const RESEARCH_TECHS: Record<ResearchId, ResearchDef> = {
 
 export const ACHIEVEMENT_ORDER: AchievementId[] = [
   'first_profit',
+  'production_1k',
   'zero_flare_milestone',
   'automated_plant',
   'first_breakthrough',
@@ -2809,10 +2843,13 @@ export const ACHIEVEMENT_ORDER: AchievementId[] = [
   'crisis_responder',
   'clean_skies_30',
   'redline_overdrive',
+  'production_25k',
   'exporter_10k',
   'peak_engineering',
   'survive_1yr',
   'millionaire',
+  'profit_streak_30d',
+  'crash_veteran_3',
   'efficiency_10d',
   'full_petrochem_chain',
   'revenue_25m',
@@ -2834,7 +2871,7 @@ export const ACHIEVEMENT_ORDER: AchievementId[] = [
 ];
 
 export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
-  // Bronze (5)
+  // Bronze (6)
   first_profit: {
     id: 'first_profit',
     tier: 'bronze',
@@ -2843,6 +2880,14 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     rewardExp: 40,
     targetValue: 1,
     unlockProp: 'safety_bell_monument',
+  },
+  production_1k: {
+    id: 'production_1k',
+    tier: 'bronze',
+    category: 'operations',
+    rewardCash: 10_000,
+    rewardExp: 90,
+    targetValue: 1_000,
   },
   zero_flare_milestone: {
     id: 'zero_flare_milestone',
@@ -2878,7 +2923,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     targetValue: 1,
   },
 
-  // Silver (10)
+  // Silver (11)
   half_million: {
     id: 'half_million',
     tier: 'silver',
@@ -2936,6 +2981,14 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     rewardExp: 250,
     targetValue: 1,
   },
+  production_25k: {
+    id: 'production_25k',
+    tier: 'silver',
+    category: 'operations',
+    rewardCash: 35_000,
+    rewardExp: 320,
+    targetValue: 25_000,
+  },
   exporter_10k: {
     id: 'exporter_10k',
     tier: 'silver',
@@ -2961,7 +3014,7 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     targetValue: 365,
   },
 
-  // Gold (12)
+  // Gold (14)
   millionaire: {
     id: 'millionaire',
     tier: 'gold',
@@ -2970,6 +3023,22 @@ export const ACHIEVEMENTS: Record<AchievementId, AchievementDef> = {
     rewardExp: 400,
     targetValue: 1_000_000,
     unlockSkin: 'obsidian_stealth',
+  },
+  profit_streak_30d: {
+    id: 'profit_streak_30d',
+    tier: 'gold',
+    category: 'finance',
+    rewardCash: 60_000,
+    rewardExp: 500,
+    targetValue: 30,
+  },
+  crash_veteran_3: {
+    id: 'crash_veteran_3',
+    tier: 'gold',
+    category: 'finance',
+    rewardCash: 75_000,
+    rewardExp: 600,
+    targetValue: 3,
   },
   efficiency_10d: {
     id: 'efficiency_10d',

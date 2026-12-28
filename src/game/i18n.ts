@@ -28,6 +28,26 @@ export interface Translations {
   starterPlantHint: string;
   savedDayLabel: string;
   controlsHint: string;
+  // Save / Load & Exit Confirmation
+  saveSlotsTitle: string;
+  saveSlotLabel: string;
+  saveSlotEmpty: string;
+  saveLoadBtn: string;
+  saveDeleteBtn: string;
+  saveConfirmDeleteBtn: string;
+  saveBtn: string;
+  savedBtn: string;
+  saveTooltip: string;
+  saveUnsavedBadge: string;
+  saveToastTitle: string;
+  saveErrorToastTitle: string;
+  saveErrorToastDetail: string;
+  exitConfirmTitle: string;
+  exitConfirmSlotLabel: string;
+  exitConfirmUnsavedNotice: string;
+  exitConfirmCleanNotice: string;
+  exitSaveAndReturnBtn: string;
+  exitDontSaveBtn: string;
   // Top bar
   dayLabel: string;
   cashLabel: string;
@@ -239,6 +259,7 @@ export interface Translations {
   events: Record<string, { name: string; desc: string }>;
   // Encyclopedia modal
   encyclopediaTitle: string;
+  encyclopediaBackToList: string;
   encyclopediaBtn: string;
   encyclopediaSearchPlaceholder: string;
   encyclopediaAllCategories: string;
@@ -359,6 +380,7 @@ export interface Translations {
   // Research Lab & Tech Tree
   researchBtn: string;
   researchModalTitle: string;
+  researchAllBranches: string;
   researchModalSubtitle: string;
   researchSpeedLabel: string;
   researchLabsPlacedLabel: string;
@@ -421,6 +443,9 @@ export interface Translations {
   achStatusLocked: string;
   achEmptyFilter: string;
   achMetricRevenue: string;
+  achMetricProduction: string;
+  achMetricProfitStreak: string;
+  achMetricCrashes: string;
   achMetricHdpeStreak: string;
   achMetricSurvival: string;
   buildingSkinsTitle: string;
@@ -524,6 +549,25 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     starterPlantHint: 'Live CDU + Fertilizer train · Starts at Level 16',
     savedDayLabel: 'Day',
     controlsHint: 'Drag Pan · Scroll Zoom · Q/E Rotate · Space Pause · Esc Cancel',
+    saveSlotsTitle: 'Saved Plants',
+    saveSlotLabel: 'Slot',
+    saveSlotEmpty: 'Empty Slot',
+    saveLoadBtn: 'Load',
+    saveDeleteBtn: 'Delete',
+    saveConfirmDeleteBtn: 'Confirm',
+    saveBtn: 'Save',
+    savedBtn: 'Saved',
+    saveTooltip: 'Save current plant to active slot',
+    saveUnsavedBadge: 'Unsaved changes',
+    saveToastTitle: 'Plant Saved',
+    saveErrorToastTitle: 'Save Failed',
+    saveErrorToastDetail: 'Browser storage is unavailable or full.',
+    exitConfirmTitle: 'Return to Main Menu',
+    exitConfirmSlotLabel: 'Save Target Slot',
+    exitConfirmUnsavedNotice: 'Unsaved changes since your last checkpoint. Choosing Don\'t Save keeps your last saved checkpoint intact.',
+    exitConfirmCleanNotice: 'All recent progress is saved in your active slot.',
+    exitSaveAndReturnBtn: 'Save & Return',
+    exitDontSaveBtn: 'Don\'t Save',
     dayLabel: 'DAY',
     cashLabel: 'CASH',
     netFlowLabel: 'NET / HR',
@@ -894,6 +938,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       market_crash: { name: 'Global Market Crash', desc: 'Severe 10-day industrial downturn slashes global chemical & fuel prices.' },
     },
     encyclopediaTitle: 'Chemical Process Encyclopedia',
+    encyclopediaBackToList: 'Recipes',
     encyclopediaBtn: 'Recipes',
     encyclopediaSearchPlaceholder: 'Search chemical or unit...',
     encyclopediaAllCategories: 'All',
@@ -1027,6 +1072,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     // Research Lab & Tech Tree
     researchBtn: 'Research',
     researchModalTitle: 'Process Research & Tech Tree',
+    researchAllBranches: 'All',
     researchModalSubtitle: 'Spend capital and Research Points (RP) from Labs & R&D Centers to unlock advanced units, drones, and efficiency upgrades.',
     researchSpeedLabel: 'Lab Speed',
     researchLabsPlacedLabel: 'Labs Online',
@@ -1187,6 +1233,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     achStatusLocked: 'Locked',
     achEmptyFilter: 'No milestones match this filter yet.',
     achMetricRevenue: 'Total Revenue',
+    achMetricProduction: 'Total Produced',
+    achMetricProfitStreak: 'Profit Streak',
+    achMetricCrashes: 'Crashes Survived',
     achMetricHdpeStreak: 'Best HDPE No-TA',
     achMetricSurvival: 'Survival Streak',
     buildingSkinsTitle: 'Plant Building Skins',
@@ -1216,6 +1265,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     achievements: {
       first_profit: { title: 'First Black Ink', desc: 'Complete your first profitable day with positive net cashflow.' },
+      production_1k: { title: 'Kiloton Output', desc: 'Produce 1,000 cumulative metric tons across process units.' },
       automated_plant: { title: 'Hands-Free Maintenance', desc: 'Trigger your first Automated Turnaround in live operations.' },
       first_breakthrough: { title: 'First Breakthrough', desc: 'Complete your first Research Lab technology upgrade.' },
       clean_audit: { title: 'Clean Bill of Health', desc: 'Pass an EPA 15-day compliance audit with zero fines (Lv 15+).' },
@@ -1224,11 +1274,14 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       zero_flare_milestone: { title: 'Zero-Flare Streak', desc: 'Operate 10 consecutive days with zero product flared. Unlocks Eco-Emerald Chrome skin.' },
       clean_skies_30: { title: 'Clean Skies 30', desc: 'Operate 30 consecutive days without a single flare event.' },
       redline_overdrive: { title: 'Redline Overdrive', desc: 'Operate all load-capable process units simultaneously at 120% load.' },
+      production_25k: { title: 'Industrial Throughput', desc: 'Produce 25,000 cumulative metric tons across all process units.' },
       exporter_10k: { title: 'Bulk Exporter', desc: 'Ship 10,000 cumulative tons of chemical products.' },
       hdpe_no_ta_2500: { title: 'Continuous HDPE Run', desc: 'Produce 2,500 tons of HDPE Pellets without any HDPE reactor entering turnaround.' },
       survive_1yr: { title: 'First Fiscal Year', desc: 'Survive 1 full year (365 days) of continuous operations without bankruptcy.' },
       peak_engineering: { title: 'Peak Engineering', desc: 'Upgrade any installed unit to maximum Level 10.' },
       millionaire: { title: 'First Million', desc: 'Reach $1,000,000 in cash reserves. Unlocks Obsidian Stealth skin.' },
+      profit_streak_30d: { title: '30-Day Profit Streak', desc: 'Maintain positive daily net profit for 30 consecutive days.' },
+      crash_veteran_3: { title: 'Crash Veteran', desc: 'Successfully manage 3 major Global Market Crashes without bankruptcy.' },
       revenue_25m: { title: 'Global Sales Leader', desc: 'Generate $25,000,000 in cumulative product sales revenue.' },
       sustained_redline: { title: 'Sustained Redline', desc: 'Operate at 120% load for 10 consecutive days with zero turnarounds.' },
       survive_2yr: { title: 'Biennial Operations', desc: 'Survive 2 full years (730 days) of continuous operations without bankruptcy.' },
@@ -1383,6 +1436,25 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     starterPlantHint: 'Kilang CDU + Pupuk aktif · Mulai di Level 16',
     savedDayLabel: 'Hari',
     controlsHint: 'Seret Geser · Gulir Zoom · Q/E Putar · Spasi Jeda · Esc Batal',
+    saveSlotsTitle: 'Pabrik Tersimpan',
+    saveSlotLabel: 'Slot',
+    saveSlotEmpty: 'Slot Kosong',
+    saveLoadBtn: 'Muat',
+    saveDeleteBtn: 'Hapus',
+    saveConfirmDeleteBtn: 'Yakin',
+    saveBtn: 'Simpan',
+    savedBtn: 'Tersimpan',
+    saveTooltip: 'Simpan pabrik saat ini ke slot aktif',
+    saveUnsavedBadge: 'Belum disimpan',
+    saveToastTitle: 'Pabrik Tersimpan',
+    saveErrorToastTitle: 'Gagal Menyimpan',
+    saveErrorToastDetail: 'Penyimpanan browser penuh atau tidak tersedia.',
+    exitConfirmTitle: 'Kembali ke Menu Utama',
+    exitConfirmSlotLabel: 'Target Slot Simpan',
+    exitConfirmUnsavedNotice: 'Ada perubahan yang belum disimpan. Memilih Jangan Simpan akan mempertahankan checkpoint terakhir Anda.',
+    exitConfirmCleanNotice: 'Semua progres terbaru sudah tersimpan di slot aktif.',
+    exitSaveAndReturnBtn: 'Simpan & Keluar',
+    exitDontSaveBtn: 'Jangan Simpan',
     dayLabel: 'HARI',
     cashLabel: 'KAS',
     netFlowLabel: 'BERSIH / JAM',
@@ -1753,6 +1825,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       market_crash: { name: 'Kejatuhan Pasar Global', desc: 'Resesi industri 10 hari memangkas tajam harga kimia & bahan bakar global.' },
     },
     encyclopediaTitle: 'Ensiklopedia Proses Kimia',
+    encyclopediaBackToList: 'Daftar Resep',
     encyclopediaBtn: 'Resep',
     encyclopediaSearchPlaceholder: 'Cari bahan kimia atau unit...',
     encyclopediaAllCategories: 'Semua',
@@ -1886,6 +1959,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     // Research Lab & Tech Tree
     researchBtn: 'Riset',
     researchModalTitle: 'Riset Proses & Pohon Teknologi',
+    researchAllBranches: 'Semua',
     researchModalSubtitle: 'Gunakan modal dan Poin Riset (RP) dari Lab & Pusat R&D untuk membuka unit canggih, drone, dan efisiensi utilitas.',
     researchSpeedLabel: 'Kecepatan Lab',
     researchLabsPlacedLabel: 'Lab Aktif',
@@ -2046,6 +2120,9 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     achStatusLocked: 'Terkunci',
     achEmptyFilter: 'Belum ada milestone yang cocok dengan filter ini.',
     achMetricRevenue: 'Total Pendapatan',
+    achMetricProduction: 'Total Produksi',
+    achMetricProfitStreak: 'Profit Beruntun',
+    achMetricCrashes: 'Krisis Dilewati',
     achMetricHdpeStreak: 'Rekor HDPE Tanpa TA',
     achMetricSurvival: 'Lama Bertahan',
     buildingSkinsTitle: 'Skin Bangunan Pabrik',
@@ -2075,6 +2152,7 @@ export const TRANSLATIONS: Record<Language, Translations> = {
     },
     achievements: {
       first_profit: { title: 'Profit Pertama', desc: 'Selesaikan hari pertama dengan arus kas bersih positif.' },
+      production_1k: { title: 'Output Kiloton', desc: 'Produksi 1.000 ton kumulatif di seluruh unit proses.' },
       automated_plant: { title: 'Perawatan Otomatis', desc: 'Picu Turnaround Otomatis pertama Anda dalam operasi langsung.' },
       first_breakthrough: { title: 'Terobosan Pertama', desc: 'Selesaikan peningkatan teknologi pertama di Lab Riset.' },
       clean_audit: { title: 'Audit Bersih', desc: 'Lulus audit kepatuhan EPA 15 hari tanpa denda (Lv 15+).' },
@@ -2083,11 +2161,14 @@ export const TRANSLATIONS: Record<Language, Translations> = {
       zero_flare_milestone: { title: 'Beruntun Nol-Flare', desc: 'Beroperasi 10 hari berturut-turut tanpa flare. Membuka skin Krom Zamrud Hijau.' },
       clean_skies_30: { title: 'Langit Bersih 30 Hari', desc: 'Beroperasi 30 hari berturut-turut tanpa satu pun kejadian flare.' },
       redline_overdrive: { title: 'Overdrive Garis Merah', desc: 'Operasikan semua unit proses pada beban 120% secara bersamaan.' },
+      production_25k: { title: 'Kapasitas Industri', desc: 'Produksi 25.000 ton kumulatif di seluruh unit proses.' },
       exporter_10k: { title: 'Eksportir Curah', desc: 'Kirim 10.000 ton kumulatif produk kimia.' },
       hdpe_no_ta_2500: { title: 'Produksi HDPE Kontinu', desc: 'Produksi 2.500 ton Pelet HDPE tanpa ada reaktor HDPE masuk turnaround.' },
       survive_1yr: { title: 'Tahun Fiskal Pertama', desc: 'Bertahan 1 tahun penuh (365 hari) operasi tanpa kebangkrutan.' },
       peak_engineering: { title: 'Rekayasa Puncak', desc: 'Tingkatkan salah satu unit terpasang hingga Level 10.' },
       millionaire: { title: 'Juta Pertama', desc: 'Capai cadangan kas $1.000.000. Membuka skin Obsidian Stealth.' },
+      profit_streak_30d: { title: 'Profit 30 Hari Beruntun', desc: 'Pertahankan arus kas bersih harian positif selama 30 hari berturut-turut.' },
+      crash_veteran_3: { title: 'Veteran Krisis Pasar', desc: 'Kelola 3 Kejatuhan Pasar Global besar tanpa kebangkrutan.' },
       revenue_25m: { title: 'Pemimpin Penjualan Global', desc: 'Hasilkan $25.000.000 total pendapatan penjualan produk kumulatif.' },
       sustained_redline: { title: 'Redline Berkelanjutan', desc: 'Beroperasi pada beban 120% selama 10 hari berturut-turut tanpa turnaround.' },
       survive_2yr: { title: 'Operasi Dua Tahun', desc: 'Bertahan 2 tahun penuh (730 hari) operasi tanpa kebangkrutan.' },

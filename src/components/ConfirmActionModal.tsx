@@ -124,11 +124,11 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-3 sm:p-4"
       onClick={onCancel}
     >
       <div
-        className={`w-full max-w-md bg-slate-900 border shadow-2xl overflow-hidden ${
+        className={`w-full max-w-md max-h-[92dvh] flex flex-col bg-slate-900 border shadow-2xl overflow-hidden ${
           accent === 'rose'
             ? 'border-rose-500/80'
             : accent === 'emerald'
@@ -138,21 +138,21 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 sm:py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
           <h2 className="font-display font-bold text-sm text-slate-100 truncate">{title}</h2>
 
           <button
             type="button"
             onClick={onCancel}
             aria-label={t.confirmCancel}
-            className="p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors cursor-pointer"
+            className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-4 space-y-3.5">
+        <div className="flex-1 min-h-0 overflow-y-auto hud-scroll p-4 space-y-3.5">
           {/* Side-by-side Visual Evolution Preview on Upgrade */}
           {action.kind === 'upgrade' && unitSprite && nextUnitSprite ? (
             <div className="space-y-2">
@@ -234,18 +234,18 @@ export const ConfirmActionModal: React.FC<ConfirmActionModalProps> = ({
         </div>
 
         {/* Footer Buttons */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-end gap-2">
+        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={onCancel}
-            className="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold transition-colors cursor-pointer"
+            className="min-h-[40px] flex-1 sm:flex-initial px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-mono text-xs font-semibold transition-colors cursor-pointer"
           >
             {t.confirmCancel}
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`px-4 py-1.5 border font-display font-bold text-xs transition-colors cursor-pointer ${
+            className={`min-h-[40px] flex-1 sm:flex-initial px-4 py-1.5 border font-display font-bold text-xs transition-colors cursor-pointer ${
               accent === 'rose'
                 ? 'bg-rose-600 hover:bg-rose-500 border-rose-400 text-white'
                 : accent === 'emerald'

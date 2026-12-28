@@ -513,7 +513,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
       ? ''
       : minimized
         ? 'fixed top-14 left-3'
-        : 'fixed top-20 left-1/2 -translate-x-1/2';
+        : 'fixed top-16 sm:top-20 left-1/2 -translate-x-1/2';
 
     return (
       <div className="fixed inset-0 z-[45] pointer-events-none">
@@ -522,12 +522,12 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
           ref={cardRef}
           style={spotlightCardStyle}
           aria-label={copy.title}
-          className={`${fallbackPosClass} z-10 w-[348px] max-w-[calc(100vw-24px)] bg-slate-950/97 border ${
+          className={`${fallbackPosClass} z-10 w-[348px] max-w-[calc(100vw-24px)] max-h-[75dvh] flex flex-col overflow-hidden bg-slate-950/97 border ${
             isAutoTriggeredBriefing ? accent.border : 'border-slate-600'
           } shadow-2xl pointer-events-auto`}
         >
           {/* Briefing Header */}
-          <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/85">
+          <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/85 shrink-0">
             <div className="flex items-center gap-1.5 min-w-0 font-mono text-[10px] font-bold tracking-wider uppercase tabular-nums">
               <span className={`truncate ${accent.kicker}`}>
                 {activeMilestoneId === 'disaster_response'
@@ -561,7 +561,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                 type="button"
                 onClick={() => setMinimized((v) => !v)}
                 title={minimized ? t.guideExpand : t.guideMinimize}
-                className="p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
               >
                 {minimized ? (
                   <ChevronDown className="w-3.5 h-3.5" />
@@ -573,7 +573,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                 type="button"
                 onClick={isAutoTriggeredBriefing ? onAcknowledgeMilestone : onClose}
                 title={t.guideDismiss}
-                className="p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -581,7 +581,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
           </div>
 
           {minimized ? (
-            <div className="px-3 py-2 flex items-center justify-between gap-2">
+            <div className="px-3 py-2 flex items-center justify-between gap-2 shrink-0">
               <span className="text-xs font-semibold text-slate-100 truncate">
                 {copy.title}
               </span>
@@ -594,7 +594,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
               </button>
             </div>
           ) : (
-            <div className="p-3 space-y-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto hud-scroll p-3 space-y-2.5">
               {!isAutoTriggeredBriefing && (
                 <button
                   type="button"
@@ -656,8 +656,10 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
   const nonSpotlightPositionClass = targetRect
     ? ''
     : activeTab === 'milestones' && !minimized
-      ? 'fixed top-20 left-1/2 -translate-x-1/2'
-      : 'fixed top-14 left-3';
+      ? 'fixed top-16 sm:top-20 left-1/2 -translate-x-1/2'
+      : minimized
+        ? 'fixed top-14 left-3'
+        : 'fixed top-14 left-1/2 -translate-x-1/2 sm:left-3 sm:translate-x-0';
 
   return (
     <div className="fixed inset-0 z-[45] pointer-events-none">
@@ -666,12 +668,12 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
         ref={cardRef}
         style={spotlightCardStyle}
         aria-label={t.guideTitle}
-        className={`${nonSpotlightPositionClass} z-10 w-[336px] max-w-[calc(100vw-24px)] bg-slate-950/97 border ${
+        className={`${nonSpotlightPositionClass} z-10 w-[336px] max-w-[calc(100vw-24px)] max-h-[75dvh] flex flex-col overflow-hidden bg-slate-950/97 border ${
           targetRect ? 'border-amber-500/80' : 'border-slate-700'
         } shadow-2xl pointer-events-auto`}
       >
         {/* Header Bar */}
-        <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/80">
+        <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/80 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <span className="font-display font-bold text-xs tracking-wide text-slate-100 truncate">
               {t.guideTitle}
@@ -688,7 +690,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
               type="button"
               onClick={() => setMinimized((v) => !v)}
               title={minimized ? t.guideExpand : t.guideMinimize}
-              className="p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               {minimized ? (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -700,7 +702,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
               type="button"
               onClick={onClose}
               title={t.guideDismiss}
-              className="p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
+              className="min-h-[32px] min-w-[32px] flex items-center justify-center p-1 text-slate-400 hover:text-slate-100 transition-colors cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -709,11 +711,11 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
 
         {/* Segmented Tab Switcher: Startup | Milestones */}
         {!minimized && (
-          <div className="grid grid-cols-2 border-b border-slate-800 bg-slate-900/40 font-mono text-[11px] tabular-nums">
+          <div className="grid grid-cols-2 border-b border-slate-800 bg-slate-900/40 font-mono text-[11px] tabular-nums shrink-0">
             <button
               type="button"
               onClick={() => onChangeTab('startup')}
-              className={`py-1.5 px-2.5 font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
+              className={`min-h-[34px] py-1.5 px-2.5 font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
                 activeTab === 'startup'
                   ? 'border-amber-400 text-amber-300 bg-slate-900/70'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -724,7 +726,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
             <button
               type="button"
               onClick={() => onChangeTab('milestones')}
-              className={`py-1.5 px-2.5 font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
+              className={`min-h-[34px] py-1.5 px-2.5 font-semibold transition-colors cursor-pointer whitespace-nowrap border-b-2 ${
                 activeTab === 'milestones'
                   ? 'border-amber-400 text-amber-300 bg-slate-900/70'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -736,7 +738,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
         )}
 
         {minimized ? (
-          <div className="px-3 py-2 flex items-center justify-between gap-2">
+          <div className="px-3 py-2 flex items-center justify-between gap-2 shrink-0">
             <span className="text-[11px] font-semibold text-slate-200 truncate">
               {activeTab === 'milestones'
                 ? `${t.guideTabMilestones} (${unlockedMilestoneCount}/${MILESTONE_TUTORIAL_ORDER.length})`
@@ -746,11 +748,11 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
             </span>
           </div>
         ) : activeTab === 'milestones' ? (
-          <div className="flex flex-col">
-            <p className="px-3 py-2 text-[11px] text-slate-400 border-b border-slate-800/80 leading-snug">
+          <div className="flex flex-col flex-1 min-h-0">
+            <p className="px-3 py-2 text-[11px] text-slate-400 border-b border-slate-800/80 leading-snug shrink-0">
               {t.milestoneHandbookHint}
             </p>
-            <div className="max-h-[340px] overflow-y-auto divide-y divide-slate-800/80">
+            <div className="flex-1 min-h-0 max-h-[52dvh] sm:max-h-[340px] overflow-y-auto hud-scroll divide-y divide-slate-800/80">
               {MILESTONE_TUTORIAL_ORDER.map((id) => {
                 const def = MILESTONE_TUTORIALS[id];
                 const copy = t.milestoneTutorials[id];
@@ -803,7 +805,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
         ) : (
           <>
             {/* Single Minimal 7-Segment Progress Strip */}
-            <div className="grid grid-cols-7 gap-0.5 px-3 pt-2">
+            <div className="grid grid-cols-7 gap-0.5 px-3 pt-2 shrink-0">
               {stepsDone.map((done, i) => (
                 <div
                   key={i}
@@ -814,7 +816,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
               ))}
             </div>
 
-            <div className="p-3 space-y-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto hud-scroll p-3 space-y-2.5">
               {isComplete ? (
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

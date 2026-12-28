@@ -233,6 +233,16 @@
   background: #475569;
 }
 
+/* Visually hide scrollbar while preserving smooth touch/horizontal scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Tactile industrial range slider */
 input[type="range"].industrial-slider {
   -webkit-appearance: none;

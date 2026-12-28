@@ -17,6 +17,7 @@ import {
   PendingConfirmAction,
 } from './components/ConfirmActionModal';
 import { EncyclopediaModal } from './components/EncyclopediaModal';
+import { ExitToMenuModal } from './components/ExitToMenuModal';
 import { LevelRoadmapModal } from './components/LevelRoadmapModal';
 import { LevelStatusOverlay } from './components/LevelStatusOverlay';
 import { ResearchModal } from './components/ResearchModal';
@@ -45,9 +46,9 @@ import {
 import {
   activateDisasterShutdown,
   canPlaceUnit,
-  clearLocalSave,
   createEmptySandboxState,
   createStarterPlantState,
+  deleteSaveSlot,
   demolishUnit,
   dispatchDisasterRepair,
   evaluateAchievements,
@@ -58,14 +59,16 @@ import {
   getNewlyUnlockedLandPermit,
   getNewlyUnlockedUnits,
   getNextLandExpansionInfo,
+  getPreferredSlotForNewGame,
   getUnitsAffectedByAccessory,
   HourlyUnitPopup,
   initiateUnitTurnaround,
   isSkinUnlocked,
-  loadGameFromLocal,
+  loadAllSaveSlotSummaries,
+  loadSaveSlot,
   markMilestoneTutorialsSeen,
   placeUnit,
-  saveGameToLocal,
+  saveGameToSlot,
   setAutoTurnaroundConfig,
   setEsdConfig,
   simulateOneDay,
@@ -94,7 +97,8 @@ import {
   PlacedUnit,
   ResearchId,
   Rotation,
-  SavePayload,
+  SaveSlotId,
+  SaveSlotSummary,
   SimSpeed,
   TankMode,
   UNITS,
@@ -131,12 +135,27 @@ export default function App() {
     rendererRef.current = new IsoSceneRenderer();
   }
 
-  // Load any existing localStorage save on mount
-  const [savedGame, setSavedGame] = useState<SavePayload | null>(() => loadGameFromLocal());
+  // Load all 3 localStorage save slot summaries (auto-migrating any legacy single-slot save into Slot 1)
+  const [saveSlots, setSaveSlots] = useState<Record<SaveSlotId, SaveSlotSummary | null>>(() =>
+    loadAllSaveSlotSummaries()
+  );
+  const [activeSaveSlot, setActiveSaveSlot] = useState<SaveSlotId>(() => {
+    const summaries = loadAllSaveSlotSummaries();
+    return summaries[1] ? 1 : summaries[2] ? 2 : summaries[3] ? 3 : 1;
+  });
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
+  const [justSaved, setJustSaved] = useState<boolean>(false);
+  const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [mode, setMode] = useState<GameMode>('TITLE');
-  const [language, setLanguage] = useState<Language>(() => savedGame?.language ?? 'en');
-  const [muted, setMuted] = useState<boolean>(() => savedGame?.muted ?? false);
-  const [rotation, setRotation] = useState<Rotation>(() => savedGame?.rotation ?? 0);
+  const [language, setLanguage] = useState<Language>(() => {
+    const initialSlot = loadSaveSlot(1) ?? loadSaveSlot(2) ?? loadSaveSlot(3);
+    return initialSlot?.language ?? 'en';
+  });
+  const [muted, setMuted] = useState<boolean>(() => {
+    const initialSlot = loadSaveSlot(1) ?? loadSaveSlot(2) ?? loadSaveSlot(3);
+    return initialSlot?.muted ?? false;
+  });
+  const [rotation, setRotation] = useState<Rotation>(0);
   const [speed, setSpeed] = useState<SimSpeed>(0);
   const [lastStartVariant, setLastStartVariant] = useState<'empty' | 'starter'>('starter');
 
@@ -178,7 +197,8 @@ export default function App() {
       | 'disaster_resolved'
       | 'disaster_escalated'
       | 'disaster_dispatched'
-      | 'disaster_error';
+      | 'disaster_error'
+      | 'save_success';
     title: string;
     detail: string;
   } | null>(null);
@@ -213,6 +233,8 @@ export default function App() {
   const lastProgressSyncRef = useRef<number>(0);
   const unlockToastTimerRef = useRef<number | null>(null);
   const eventToastTimerRef = useRef<number | null>(null);
+  const justSavedTimerRef = useRef<number | null>(null);
+  const pausedForExitSpeedRef = useRef<SimSpeed | null>(null);
 
   // Sync latest React state into refs for RAF & listeners
   const stateRef = useRef(gameState);
@@ -235,6 +257,10 @@ export default function App() {
   languageRef.current = language;
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
+  const activeSaveSlotRef = useRef(activeSaveSlot);
+  activeSaveSlotRef.current = activeSaveSlot;
+  const showExitConfirmRef = useRef(showExitConfirm);
+  showExitConfirmRef.current = showExitConfirm;
   const pendingConfirmRef = useRef(pendingConfirm);
   pendingConfirmRef.current = pendingConfirm;
   const showLevelModalRef = useRef(showLevelModal);
@@ -287,7 +313,8 @@ export default function App() {
         | 'disaster_resolved'
         | 'disaster_escalated'
         | 'disaster_dispatched'
-        | 'disaster_error',
+        | 'disaster_error'
+        | 'save_success',
       title: string,
       detail: string
     ) => {
@@ -326,6 +353,9 @@ export default function App() {
       if (eventToastTimerRef.current !== null) {
         window.clearTimeout(eventToastTimerRef.current);
       }
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
     };
   }, []);
 
@@ -333,25 +363,65 @@ export default function App() {
     audio.setMuted(muted);
   }, [muted]);
 
+  // Explicit checkpoint discipline: in-game mutations mark unsaved changes instead of
+  // silently overwriting saved slots, so choosing "Don't Save" preserves the last checkpoint.
   const persistNow = useCallback(
     (
-      nextState: GameState,
-      nextRot = rotationRef.current,
-      nextLang = languageRef.current,
-      nextMuted = mutedRef.current
+      _nextState?: GameState,
+      _nextRot?: Rotation,
+      _nextLang?: Language,
+      _nextMuted?: boolean
     ) => {
-      saveGameToLocal(nextState, nextRot, nextLang, nextMuted);
-      setSavedGame({
-        version: 2,
-        savedAt: Date.now(),
-        gameState: nextState,
-        rotation: nextRot,
-        language: nextLang,
-        muted: nextMuted,
-      });
+      setHasUnsavedChanges(true);
+      setJustSaved(false);
     },
     []
   );
+
+  const saveToSlotNow = useCallback(
+    (slotId: SaveSlotId, showToast = true): boolean => {
+      const res = saveGameToSlot(
+        slotId,
+        stateRef.current,
+        rotationRef.current,
+        languageRef.current,
+        mutedRef.current
+      );
+      const tr = TRANSLATIONS[languageRef.current];
+      if (!res.ok) {
+        if (showToast) {
+          showOperationalToast('disaster_error', tr.saveErrorToastTitle, tr.saveErrorToastDetail);
+        }
+        return false;
+      }
+      setActiveSaveSlot(slotId);
+      activeSaveSlotRef.current = slotId;
+      setSaveSlots(loadAllSaveSlotSummaries());
+      setHasUnsavedChanges(false);
+      setJustSaved(true);
+      if (justSavedTimerRef.current !== null) {
+        window.clearTimeout(justSavedTimerRef.current);
+      }
+      justSavedTimerRef.current = window.setTimeout(() => {
+        setJustSaved(false);
+        justSavedTimerRef.current = null;
+      }, 1800);
+      if (showToast) {
+        showOperationalToast(
+          'save_success',
+          tr.saveToastTitle,
+          `${tr.saveSlotLabel} ${slotId} · ${tr.savedDayLabel} ${stateRef.current.day}`
+        );
+      }
+      return true;
+    },
+    [showOperationalToast]
+  );
+
+  const handleManualSave = useCallback(() => {
+    audio.playClick();
+    saveToSlotNow(activeSaveSlotRef.current, true);
+  }, [saveToSlotNow]);
 
   const triggerMilestoneTutorialsIfCrossed = useCallback(
     (prevExp: number, nextState: GameState): { state: GameState; triggered: boolean } => {
@@ -488,60 +558,83 @@ export default function App() {
   }, [activeTool]);
 
   // Launch handlers
-  const handleContinueSaved = useCallback(() => {
-    audio.unlock();
+  const handleLoadSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      audio.unlock();
+      audio.playClick();
+      const loaded = loadSaveSlot(slotId);
+      if (!loaded) return;
+      setActiveSaveSlot(slotId);
+      activeSaveSlotRef.current = slotId;
+      setHasUnsavedChanges(false);
+      setJustSaved(false);
+      setShowExitConfirm(false);
+      pausedForExitSpeedRef.current = null;
+      setGameState(loaded.gameState);
+      setRotation(loaded.rotation);
+      setLanguage(loaded.language);
+      setMuted(loaded.muted);
+      cameraRef.current = centerCameraOnPad(loaded.gameState.gridSize, 1.0);
+      setZoomDisplay(100);
+      setSelectedUnitId(null);
+      setRightPanelOpen(false);
+      setActiveTool(null);
+      setPendingPlacement(null);
+      pendingPlacementRef.current = null;
+      setHoveredCanvasUnit(null);
+      setLevelToast(null);
+      setPendingConfirm(null);
+      setShowLevelModal(false);
+      setShowEncyclopedia(false);
+      setShowResearch(false);
+      setShowAchievements(false);
+      setAchievementQueue([]);
+      setEventToast(null);
+      setMilestoneQueue([]);
+      milestoneQueueRef.current = [];
+      setReplayingMilestoneId(null);
+      replayingMilestoneIdRef.current = null;
+      setPausedForTutorialSpeed(null);
+      pausedForTutorialSpeedRef.current = null;
+      setGuideTab('startup');
+      const alreadyProfitable =
+        loaded.gameState.lastReport.netCashflow > 0 || loaded.gameState.cumulative.totalSales > 0;
+      setProfitAchieved(alreadyProfitable);
+      profitAchievedRef.current = alreadyProfitable;
+      setSpeed(0);
+      simAccumMsRef.current = 0;
+      const savedHour = loaded.gameState.intraday?.hour ?? 0;
+      setDayProgress(Math.min(0.999, Math.max(0, savedHour / 24)));
+      const nextMode =
+        loaded.gameState.cash < 0 &&
+        (loaded.gameState.negativeCashDays ?? 0) >= BANKRUPTCY_NEGATIVE_DAYS
+          ? 'BANKRUPT'
+          : 'PLAYING';
+      setMode(nextMode);
+      if (nextMode === 'PLAYING') maybeAutoOpenTutorial();
+    },
+    [maybeAutoOpenTutorial]
+  );
+
+  const handleDeleteSlot = useCallback((slotId: SaveSlotId) => {
     audio.playClick();
-    const loaded = loadGameFromLocal();
-    if (!loaded) return;
-    setGameState(loaded.gameState);
-    setRotation(loaded.rotation);
-    setLanguage(loaded.language);
-    setMuted(loaded.muted);
-    cameraRef.current = centerCameraOnPad(loaded.gameState.gridSize, 1.0);
-    setZoomDisplay(100);
-    setSelectedUnitId(null);
-    setRightPanelOpen(false);
-    setActiveTool(null);
-    setPendingPlacement(null);
-    pendingPlacementRef.current = null;
-    setHoveredCanvasUnit(null);
-    setLevelToast(null);
-    setPendingConfirm(null);
-    setShowLevelModal(false);
-    setShowEncyclopedia(false);
-    setShowResearch(false);
-    setShowAchievements(false);
-    setAchievementQueue([]);
-    setEventToast(null);
-    setMilestoneQueue([]);
-    milestoneQueueRef.current = [];
-    setReplayingMilestoneId(null);
-    replayingMilestoneIdRef.current = null;
-    setPausedForTutorialSpeed(null);
-    pausedForTutorialSpeedRef.current = null;
-    setGuideTab('startup');
-    const alreadyProfitable =
-      loaded.gameState.lastReport.netCashflow > 0 || loaded.gameState.cumulative.totalSales > 0;
-    setProfitAchieved(alreadyProfitable);
-    profitAchievedRef.current = alreadyProfitable;
-    setSpeed(0);
-    simAccumMsRef.current = 0;
-    const savedHour = loaded.gameState.intraday?.hour ?? 0;
-    setDayProgress(Math.min(0.999, Math.max(0, savedHour / 24)));
-    const nextMode =
-      loaded.gameState.cash < 0 &&
-      (loaded.gameState.negativeCashDays ?? 0) >= BANKRUPTCY_NEGATIVE_DAYS
-        ? 'BANKRUPT'
-        : 'PLAYING';
-    setMode(nextMode);
-    if (nextMode === 'PLAYING') maybeAutoOpenTutorial();
-  }, [maybeAutoOpenTutorial]);
+    deleteSaveSlot(slotId);
+    setSaveSlots(loadAllSaveSlotSummaries());
+  }, []);
 
   const handleStartStarter = useCallback(() => {
     audio.unlock();
     audio.playClick();
+    const summaries = loadAllSaveSlotSummaries();
+    const targetSlot = getPreferredSlotForNewGame(summaries);
     const fresh = createStarterPlantState();
     setLastStartVariant('starter');
+    setActiveSaveSlot(targetSlot);
+    activeSaveSlotRef.current = targetSlot;
+    setHasUnsavedChanges(true);
+    setJustSaved(false);
+    setShowExitConfirm(false);
+    pausedForExitSpeedRef.current = null;
     setGameState(fresh);
     setRotation(0);
     cameraRef.current = centerCameraOnPad(fresh.gridSize, 1.0);
@@ -573,15 +666,22 @@ export default function App() {
     simAccumMsRef.current = 0;
     setDayProgress(0);
     setMode('PLAYING');
-    persistNow(fresh, 0);
     maybeAutoOpenTutorial();
-  }, [maybeAutoOpenTutorial, persistNow]);
+  }, [maybeAutoOpenTutorial]);
 
   const handleStartEmpty = useCallback(() => {
     audio.unlock();
     audio.playClick();
+    const summaries = loadAllSaveSlotSummaries();
+    const targetSlot = getPreferredSlotForNewGame(summaries);
     const fresh = createEmptySandboxState();
     setLastStartVariant('empty');
+    setActiveSaveSlot(targetSlot);
+    activeSaveSlotRef.current = targetSlot;
+    setHasUnsavedChanges(true);
+    setJustSaved(false);
+    setShowExitConfirm(false);
+    pausedForExitSpeedRef.current = null;
     setGameState(fresh);
     setRotation(0);
     cameraRef.current = centerCameraOnPad(fresh.gridSize, 1.0);
@@ -613,13 +713,10 @@ export default function App() {
     simAccumMsRef.current = 0;
     setDayProgress(0);
     setMode('PLAYING');
-    persistNow(fresh, 0);
     setShowTutorial(true);
-  }, [persistNow]);
+  }, []);
 
   const handleRestartFromBankrupt = useCallback(() => {
-    clearLocalSave();
-    setSavedGame(null);
     if (lastStartVariant === 'empty') {
       handleStartEmpty();
     } else {
@@ -627,15 +724,65 @@ export default function App() {
     }
   }, [handleStartEmpty, handleStartStarter, lastStartVariant]);
 
-  const handleReturnToTitle = useCallback(() => {
+  const handleRequestReturnToTitle = useCallback(() => {
     audio.playClick();
     if (modeRef.current === 'PLAYING') {
-      persistNow(stateRef.current);
+      if (pausedForExitSpeedRef.current === null && speedRef.current > 0) {
+        pausedForExitSpeedRef.current = speedRef.current;
+        setSpeed(0);
+      }
+      setSaveSlots(loadAllSaveSlotSummaries());
+      setShowExitConfirm(true);
+      return;
     }
+    setSaveSlots(loadAllSaveSlotSummaries());
     setActiveTool(null);
     setSelectedUnitId(null);
+    setRightPanelOpen(false);
+    setShowExitConfirm(false);
+    pausedForExitSpeedRef.current = null;
     setMode('TITLE');
-  }, [persistNow]);
+  }, []);
+
+  const handleCancelExitToTitle = useCallback(() => {
+    audio.playClick();
+    setShowExitConfirm(false);
+    if (pausedForExitSpeedRef.current !== null) {
+      setSpeed(pausedForExitSpeedRef.current);
+      pausedForExitSpeedRef.current = null;
+    }
+  }, []);
+
+  const handleSaveAndReturnToTitle = useCallback(
+    (slotId: SaveSlotId) => {
+      audio.playClick();
+      const ok = saveToSlotNow(slotId, false);
+      if (!ok) return;
+      setShowExitConfirm(false);
+      pausedForExitSpeedRef.current = null;
+      setActiveTool(null);
+      setSelectedUnitId(null);
+      setRightPanelOpen(false);
+      setSpeed(0);
+      setMode('TITLE');
+    },
+    [saveToSlotNow]
+  );
+
+  const handleReturnWithoutSaving = useCallback(() => {
+    audio.playClick();
+    // Keep all saved checkpoints in localStorage completely untouched; discard unsaved session state.
+    setShowExitConfirm(false);
+    pausedForExitSpeedRef.current = null;
+    setHasUnsavedChanges(false);
+    setJustSaved(false);
+    setSaveSlots(loadAllSaveSlotSummaries());
+    setActiveTool(null);
+    setSelectedUnitId(null);
+    setRightPanelOpen(false);
+    setSpeed(0);
+    setMode('TITLE');
+  }, []);
 
   // Camera & speed actions
   const handleRotateCCW = useCallback(() => {
@@ -1180,7 +1327,17 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
       if (modeRef.current !== 'PLAYING') return;
 
+      if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        handleManualSave();
+        return;
+      }
+
       if (e.key === 'Escape') {
+        if (showExitConfirmRef.current) {
+          handleCancelExitToTitle();
+          return;
+        }
         if (pendingConfirmRef.current) {
           setPendingConfirm(null);
           return;
@@ -1221,6 +1378,7 @@ export default function App() {
       }
 
       if (
+        showExitConfirmRef.current ||
         pendingConfirmRef.current ||
         showLevelModalRef.current ||
         showEncyclopediaRef.current ||
@@ -1280,8 +1438,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     handleAcknowledgeMilestone,
+    handleCancelExitToTitle,
     handleCancelPendingPlacement,
     handleConfirmPendingPlacement,
+    handleManualSave,
     handleRotateCCW,
     handleRotateCW,
     handleRotatePendingPlacement,
@@ -1567,7 +1727,8 @@ export default function App() {
                 audio.playBankrupt();
                 setMode('BANKRUPT');
                 setSpeed(0);
-                saveGameToLocal(nextState, rotationRef.current, languageRef.current, mutedRef.current);
+                setHasUnsavedChanges(true);
+                setJustSaved(false);
                 break;
               } else {
                 if (events.newHardTurnaround) {
@@ -1577,7 +1738,8 @@ export default function App() {
                 } else if (events.exportedProfit && nextState.day % 2 === 0) {
                   audio.playExportChime();
                 }
-                saveGameToLocal(nextState, rotationRef.current, languageRef.current, mutedRef.current);
+                setHasUnsavedChanges(true);
+                setJustSaved(false);
                 if (milestoneRes.triggered || disasterTutorialTriggered) {
                   simAccumMsRef.current = 0;
                   break;
@@ -1965,10 +2127,14 @@ export default function App() {
             speed={speed}
             muted={muted}
             language={language}
+            activeSaveSlot={activeSaveSlot}
+            hasUnsavedChanges={hasUnsavedChanges}
+            justSaved={justSaved}
+            onSaveGame={handleManualSave}
             onSetSpeed={handleSetSpeed}
             onToggleMute={handleToggleMute}
             onChangeLanguage={handleChangeLanguage}
-            onOpenMenu={handleReturnToTitle}
+            onOpenMenu={handleRequestReturnToTitle}
             onOpenTutorial={handleOpenTutorial}
             dayProgress={dayProgress}
             onOpenEncyclopedia={() => handleOpenEncyclopedia()}
@@ -2592,8 +2758,9 @@ export default function App() {
           t={t}
           language={language}
           onChangeLanguage={handleChangeLanguage}
-          savedGame={savedGame}
-          onContinue={handleContinueSaved}
+          saveSlots={saveSlots}
+          onLoadSlot={handleLoadSlot}
+          onDeleteSlot={handleDeleteSlot}
           onStartStarter={handleStartStarter}
           onStartEmpty={handleStartEmpty}
         />
@@ -2685,13 +2852,27 @@ export default function App() {
         />
       )}
 
+      {/* Return to Main Menu Confirmation Modal */}
+      {mode === 'PLAYING' && showExitConfirm && (
+        <ExitToMenuModal
+          t={t}
+          state={gameState}
+          activeSaveSlot={activeSaveSlot}
+          hasUnsavedChanges={hasUnsavedChanges}
+          saveSlots={saveSlots}
+          onSaveAndReturn={handleSaveAndReturnToTitle}
+          onReturnWithoutSaving={handleReturnWithoutSaving}
+          onCancel={handleCancelExitToTitle}
+        />
+      )}
+
       {/* Bankruptcy Modal */}
       {mode === 'BANKRUPT' && (
         <BankruptcyModal
           t={t}
           state={gameState}
           onRestart={handleRestartFromBankrupt}
-          onReturnTitle={handleReturnToTitle}
+          onReturnTitle={handleRequestReturnToTitle}
         />
       )}
     </div>

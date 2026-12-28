@@ -1225,49 +1225,57 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   }
 
   return (
-    <aside className="w-[292px] bg-slate-950/95 border-l border-slate-800 flex flex-col shrink-0 z-20 overflow-hidden">
-      {/* Segmented Inspector / Market Tabs + Hide Panel Button */}
-      <div className="flex items-stretch border-b border-slate-800 bg-slate-950 shrink-0">
-        <div className="flex-1 grid grid-cols-2">
+    <>
+      {/* Mobile backdrop scrim — closes slide-over drawer on tap without resizing canvas */}
+      <div
+        aria-hidden="true"
+        onClick={onToggleOpen}
+        className="md:hidden fixed inset-0 z-30 bg-slate-950/60 backdrop-blur-[1px]"
+      />
+      <aside className="fixed inset-y-0 right-0 z-40 w-[min(100vw,360px)] md:static md:z-20 md:w-[292px] bg-slate-950/98 md:bg-slate-950/95 border-l border-slate-700 md:border-slate-800 shadow-2xl md:shadow-none flex flex-col shrink-0 overflow-hidden">
+        {/* Segmented Inspector / Market Tabs + Hide Panel Button */}
+        <div className="flex items-stretch border-b border-slate-800 bg-slate-950 shrink-0">
+          <div className="flex-1 grid grid-cols-2">
+            <button
+              type="button"
+              onClick={() => onSetTab('inspector')}
+              className={`min-h-[44px] md:min-h-0 py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
+                activeTab === 'inspector'
+                  ? 'border-amber-400 text-amber-300 bg-slate-900'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t.tabInspector}
+            </button>
+            <button
+              type="button"
+              data-tutorial-target="market-tab"
+              onClick={() => onSetTab('market')}
+              className={`min-h-[44px] md:min-h-0 py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
+                activeTab === 'market'
+                  ? 'border-amber-400 text-amber-300 bg-slate-900'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t.tabMarket}
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => onSetTab('inspector')}
-            className={`py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
-              activeTab === 'inspector'
-                ? 'border-amber-400 text-amber-300 bg-slate-900'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
+            onClick={onToggleOpen}
+            title={t.hidePanel}
+            aria-label={t.hidePanel}
+            className="min-w-[44px] md:min-w-0 px-2.5 flex items-center justify-center border-l border-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-900 transition-colors cursor-pointer shrink-0"
           >
-            {t.tabInspector}
-          </button>
-          <button
-            type="button"
-            data-tutorial-target="market-tab"
-            onClick={() => onSetTab('market')}
-            className={`py-2.5 text-xs font-display font-bold tracking-wide text-center border-b-2 transition-colors cursor-pointer ${
-              activeTab === 'market'
-                ? 'border-amber-400 text-amber-300 bg-slate-900'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {t.tabMarket}
+            <PanelRightClose className="w-4 h-4" />
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          title={t.hidePanel}
-          aria-label={t.hidePanel}
-          className="px-2.5 border-l border-slate-800 text-slate-400 hover:text-amber-400 hover:bg-slate-900 transition-colors cursor-pointer shrink-0"
-        >
-          <PanelRightClose className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto hud-scroll">
-        {activeTab === 'inspector' ? renderInspector() : renderMarket()}
-      </div>
-    </aside>
+        <div className="flex-1 overflow-y-auto hud-scroll">
+          {activeTab === 'inspector' ? renderInspector() : renderMarket()}
+        </div>
+      </aside>
+    </>
   );
 };

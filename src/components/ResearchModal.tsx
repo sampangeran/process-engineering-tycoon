@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import {
@@ -106,29 +106,33 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
       ? Math.min(100, Math.round((activeProductDeliv / activeProductReq) * 100))
       : 100;
 
+  const [selectedBranch, setSelectedBranch] = useState<'all' | ResearchBranchId>('all');
+  const visibleBranches =
+    selectedBranch === 'all' ? RESEARCH_BRANCHES : [selectedBranch];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-0 sm:p-3 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="flex h-[100dvh] sm:h-auto sm:max-h-[92vh] w-full max-w-7xl flex-col overflow-hidden rounded-none sm:rounded-lg border-0 sm:border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/80 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold tracking-tight text-white">
+        {/* Compact Pinned Header */}
+        <div className="flex items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-950/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
               {t.researchModalTitle}
             </h2>
-            <span className="font-mono text-xs font-semibold text-cyan-300 tabular-nums">
+            <span className="font-mono text-xs font-semibold text-cyan-300 tabular-nums shrink-0">
               {completedCount}/{totalCount}
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Research Points + Lab Speed & Count Readout */}
-            <div className="flex items-center gap-3 rounded border border-slate-800 bg-slate-900 px-3 py-1.5 font-mono text-xs tabular-nums">
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Desktop Inline Research Points + Lab Speed & Count Readout */}
+            <div className="hidden md:flex items-center gap-3 rounded border border-slate-800 bg-slate-900 px-3 py-1.5 font-mono text-xs tabular-nums">
               <div>
                 <span className="text-[10px] tracking-wide text-slate-400">
                   {t.researchPointsLabel}
@@ -165,7 +169,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
 
             <button
               onClick={onClose}
-              className="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white cursor-pointer"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white cursor-pointer"
               aria-label="Close"
             >
               <X className="h-4 w-4" />
@@ -173,15 +177,43 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
           </div>
         </div>
 
-        {/* Status / Lab Callout / Active Research Bar */}
-        <div className="border-b border-slate-800 bg-slate-900/90 px-5 py-3">
-          {!isLabUnlocked ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/35 bg-amber-950/30 px-3.5 py-2 text-xs text-amber-200">
-              <span className="font-bold">{t.researchUnlockAtLv20}</span>
-              <span className="font-mono text-amber-300/80 tabular-nums">
-                {t.levelShort} {perks.level} / {RESEARCH_LAB_UNLOCK_LEVEL}
-              </span>
+        {/* Unified Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto hud-scroll">
+          {/* Mobile Compact Metrics Strip */}
+          <div className="grid grid-cols-3 gap-2 border-b border-slate-800 bg-slate-950/60 px-3.5 py-2.5 md:hidden font-mono text-xs tabular-nums">
+            <div className="rounded border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 min-w-0">
+              <div className="text-[10px] text-slate-400 truncate">{t.researchPointsLabel}</div>
+              <div className="font-bold text-cyan-300 truncate">
+                {state.research.points.toLocaleString()} {t.researchRpShort}
+              </div>
+              <div className="text-[10px] font-semibold text-emerald-400">
+                +{dailyRp}{t.perDay}
+              </div>
             </div>
+            <div className="rounded border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 min-w-0">
+              <div className="text-[10px] text-slate-400 truncate">{t.researchLabsPlacedLabel}</div>
+              <div className="font-bold text-slate-100">{labsCount}</div>
+              {labsCount > 0 && (
+                <div className="text-[10px] text-slate-400">
+                  Lv {Math.max(...labUnits.map((u) => u.level || 1))}
+                </div>
+              )}
+            </div>
+            <div className="rounded border border-slate-800 bg-slate-900/90 px-2.5 py-1.5 min-w-0">
+              <div className="text-[10px] text-slate-400 truncate">{t.researchSpeedLabel}</div>
+              <div className="font-bold text-amber-300">{speedMult.toFixed(2)}x</div>
+            </div>
+          </div>
+
+          {/* Status / Lab Callout / Active Research Bar */}
+          <div className="border-b border-slate-800 bg-slate-900/90 px-3.5 py-3 sm:px-5">
+            {!isLabUnlocked ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-amber-500/35 bg-amber-950/30 px-3.5 py-2 text-xs text-amber-200">
+                <span className="font-bold">{t.researchUnlockAtLv20}</span>
+                <span className="font-mono text-amber-300/80 tabular-nums">
+                  {t.levelShort} {perks.level} / {RESEARCH_LAB_UNLOCK_LEVEL}
+                </span>
+              </div>
           ) : labsCount === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-cyan-500/35 bg-cyan-950/30 px-3.5 py-2">
               <div className="text-xs font-bold text-cyan-200">{t.researchNeedLabTitle}</div>
@@ -349,9 +381,50 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
           )}
         </div>
 
-        {/* 6-Branch × 3-Tier Tech Tree Body */}
-        <div className="grid flex-1 grid-cols-1 gap-3.5 overflow-y-auto p-4 md:grid-cols-2 lg:grid-cols-3">
-          {RESEARCH_BRANCHES.map((branchId) => {
+          {/* Horizontal Branch Filter Bar */}
+          <div className="border-b border-slate-800 bg-slate-950/60 px-3.5 py-2 sm:px-5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setSelectedBranch('all')}
+                className={`min-h-[34px] shrink-0 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  selectedBranch === 'all'
+                    ? 'border-cyan-400/70 bg-cyan-950/50 text-cyan-200'
+                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                }`}
+              >
+                {t.researchAllBranches} ({RESEARCH_BRANCHES.length})
+              </button>
+              {RESEARCH_BRANCHES.map((branchId) => {
+                const activeBranch = selectedBranch === branchId;
+                const meta = BRANCH_META[branchId];
+                return (
+                  <button
+                    key={branchId}
+                    type="button"
+                    onClick={() => setSelectedBranch(branchId)}
+                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                      activeBranch
+                        ? `${meta.accentBorder} ${meta.accentBg} ${meta.accentText}`
+                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    {t.researchBranches[branchId].name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6-Branch × 3-Tier Tech Tree Body */}
+          <div
+            className={`grid gap-3.5 p-3.5 sm:p-4 ${
+              selectedBranch === 'all'
+                ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-1 max-w-xl'
+            }`}
+          >
+            {visibleBranches.map((branchId) => {
             const meta = BRANCH_META[branchId];
             const branchInfo = t.researchBranches[branchId];
             const branchTechs = RESEARCH_ORDER.map((id) => RESEARCH_TECHS[id])
@@ -497,14 +570,14 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
                               </div>
 
                               {isActive ? (
-                                <span className="shrink-0 border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1 font-mono text-[10px] font-bold text-cyan-300">
+                                <span className="shrink-0 border border-cyan-500/40 bg-cyan-950/60 px-2.5 py-1.5 font-mono text-[10px] font-bold text-cyan-300">
                                   {t.researchInProgress}
                                 </span>
                               ) : (
                                 <button
                                   disabled={!check.ok}
                                   onClick={() => onStartResearch(tech.id)}
-                                  className={`shrink-0 whitespace-nowrap border px-2.5 py-1 font-mono text-[10px] font-bold transition ${
+                                  className={`min-h-[34px] shrink-0 whitespace-nowrap border px-3 py-1 font-mono text-[10px] font-bold transition ${
                                     check.ok
                                       ? 'border-cyan-400/60 bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/35 cursor-pointer'
                                       : 'cursor-not-allowed border-slate-700 bg-slate-800/70 text-slate-500'
@@ -529,6 +602,7 @@ export const ResearchModal: React.FC<ResearchModalProps> = ({
               </div>
             );
           })}
+          </div>
         </div>
       </div>
     </div>

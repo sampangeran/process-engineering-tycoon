@@ -76,10 +76,17 @@ function fmtTargetValue(id: string, val: number): string {
   ) {
     return fmtMoney(val);
   }
-  if (id === 'exporter_10k' || id === 'exporter_100k' || id === 'hdpe_no_ta_2500') {
+  if (
+    id === 'production_1k' ||
+    id === 'production_25k' ||
+    id === 'exporter_10k' ||
+    id === 'exporter_100k' ||
+    id === 'hdpe_no_ta_2500'
+  ) {
     return `${Math.round(val).toLocaleString()} t`;
   }
   if (
+    id === 'profit_streak_30d' ||
     id === 'survive_1yr' ||
     id === 'survive_2yr' ||
     id === 'survive_5yr' ||
@@ -145,35 +152,37 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-0 sm:p-3 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="flex h-[100dvh] sm:h-auto sm:max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-none sm:rounded-lg border-0 sm:border border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/85 px-5 py-3.5">
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-base font-bold tracking-tight text-white">
+        {/* Compact Pinned Header */}
+        <div className="flex items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-950/90 px-3.5 py-2.5 sm:px-5 sm:py-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h2 className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
               {t.achievementsModalTitle}
             </h2>
-            <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-300 tabular-nums">
+            <span className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-yellow-300 tabular-nums shrink-0">
               {unlockedIds.length}/{ACHIEVEMENT_ORDER.length}
             </span>
           </div>
 
           <button
             onClick={onClose}
-            className="rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white cursor-pointer"
+            className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white cursor-pointer shrink-0"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Overall Milestone Progress + Tier Tally + Cumulative Rewards Claimed */}
-        <div className="space-y-2.5 border-b border-slate-800 bg-slate-900/90 px-5 py-3">
+        {/* Unified Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto hud-scroll">
+          {/* Overall Milestone Progress + Tier Tally + Cumulative Rewards Claimed */}
+          <div className="space-y-2.5 border-b border-slate-800 bg-slate-900/90 px-3.5 py-3 sm:px-5">
           <div className="flex items-center gap-3">
             <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400 whitespace-nowrap">
               {t.achOverallProgressLabel}
@@ -222,16 +231,43 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           </div>
 
           {/* Live Milestone Metrics Strip */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1 font-mono text-xs tabular-nums">
-            <div className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
-              <span className="text-[11px] text-slate-400">{t.achMetricRevenue}</span>
-              <span className="font-bold text-emerald-300">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 pt-1 font-mono text-xs tabular-nums">
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricProduction}</span>
+              <span className="font-bold text-amber-300 shrink-0">
+                {Math.round(
+                  Math.max(
+                    state.achievements.totalProducedTons ?? 0,
+                    state.cumulative.totalExportedTons ?? 0
+                  )
+                ).toLocaleString()}{' '}
+                t
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricProfitStreak}</span>
+              <span className="font-bold text-emerald-300 shrink-0">
+                {state.achievements.profitableStreak ?? 0}d / 30d
+                {(state.achievements.maxProfitableStreak ?? 0) > (state.achievements.profitableStreak ?? 0)
+                  ? ` (${state.achievements.maxProfitableStreak}d)`
+                  : ''}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricCrashes}</span>
+              <span className="font-bold text-sky-300 shrink-0">
+                {state.achievements.marketCrashesSurvived} / 3
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricRevenue}</span>
+              <span className="font-bold text-emerald-300 shrink-0">
                 {fmtMoney(state.cumulative.totalSales)}
               </span>
             </div>
-            <div className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
-              <span className="text-[11px] text-slate-400">{t.achMetricHdpeStreak}</span>
-              <span className="font-bold text-amber-300">
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricHdpeStreak}</span>
+              <span className="font-bold text-amber-300 shrink-0">
                 {Math.round(
                   Math.max(
                     state.achievements.hdpeNoTurnaroundTons,
@@ -241,9 +277,9 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 t
               </span>
             </div>
-            <div className="flex items-center justify-between rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
-              <span className="text-[11px] text-slate-400">{t.achMetricSurvival}</span>
-              <span className="font-bold text-cyan-300">
+            <div className="flex items-center justify-between gap-2 rounded border border-slate-800 bg-slate-950/60 px-3 py-1.5">
+              <span className="text-[11px] text-slate-400 truncate">{t.achMetricSurvival}</span>
+              <span className="font-bold text-cyan-300 shrink-0">
                 {(state.day / DAYS_PER_YEAR).toFixed(2)} yr · {state.day}d
               </span>
             </div>
@@ -264,7 +300,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 {t.trophyEmptyShelf}
               </div>
             ) : (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 hud-scroll">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                 {unlockedIds.map((id) => {
                   const def = ACHIEVEMENTS[id];
                   const pal = TIER_PALETTE[def.tier];
@@ -288,67 +324,67 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
           </div>
         </div>
 
-        {/* Category & Status Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/50 px-5 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORIES.map((cat) => {
-              const active = filter === cat;
-              return (
-                <button
-                  key={cat}
-                  onClick={() => setFilter(cat)}
-                  className={`whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
-                    active
-                      ? 'border-yellow-500/60 bg-yellow-950/40 text-yellow-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  {cat === 'all' ? t.achievementsAllCategories : t.achievementCategories[cat]}
-                </button>
-              );
-            })}
+          {/* Category & Status Filter Bar */}
+          <div className="space-y-2 border-b border-slate-800 bg-slate-950/60 px-3.5 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 sm:space-y-0 sm:px-5 sm:py-2">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {CATEGORIES.map((cat) => {
+                const active = filter === cat;
+                return (
+                  <button
+                    key={cat}
+                    onClick={() => setFilter(cat)}
+                    className={`min-h-[34px] shrink-0 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'border-yellow-500/60 bg-yellow-950/40 text-yellow-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    {cat === 'all' ? t.achievementsAllCategories : t.achievementCategories[cat]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar font-mono text-[11px] tabular-nums">
+              {STATUS_FILTERS.map((sf) => {
+                const active = statusFilter === sf;
+                const label =
+                  sf === 'all'
+                    ? t.achStatusAll
+                    : sf === 'completed'
+                      ? t.achStatusCompleted
+                      : t.achStatusLocked;
+                const count =
+                  sf === 'all'
+                    ? categoryIds.length
+                    : sf === 'completed'
+                      ? completedInCatCount
+                      : lockedInCatCount;
+                return (
+                  <button
+                    key={sf}
+                    type="button"
+                    onClick={() => setStatusFilter(sf)}
+                    className={`min-h-[34px] shrink-0 whitespace-nowrap border px-2.5 py-1 font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? sf === 'completed'
+                          ? 'border-emerald-500/70 bg-emerald-950/50 text-emerald-200'
+                          : sf === 'locked'
+                            ? 'border-amber-500/70 bg-amber-950/45 text-amber-200'
+                            : 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span className="text-[10px] opacity-80">({count})</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 font-mono text-[11px] tabular-nums">
-            {STATUS_FILTERS.map((sf) => {
-              const active = statusFilter === sf;
-              const label =
-                sf === 'all'
-                  ? t.achStatusAll
-                  : sf === 'completed'
-                    ? t.achStatusCompleted
-                    : t.achStatusLocked;
-              const count =
-                sf === 'all'
-                  ? categoryIds.length
-                  : sf === 'completed'
-                    ? completedInCatCount
-                    : lockedInCatCount;
-              return (
-                <button
-                  key={sf}
-                  type="button"
-                  onClick={() => setStatusFilter(sf)}
-                  className={`whitespace-nowrap border px-2.5 py-1 font-semibold transition cursor-pointer flex items-center gap-1.5 ${
-                    active
-                      ? sf === 'completed'
-                        ? 'border-emerald-500/70 bg-emerald-950/50 text-emerald-200'
-                        : sf === 'locked'
-                          ? 'border-amber-500/70 bg-amber-950/45 text-amber-200'
-                          : 'border-cyan-500/60 bg-cyan-950/40 text-cyan-200'
-                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                  }`}
-                >
-                  <span>{label}</span>
-                  <span className="text-[10px] opacity-80">({count})</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Scrollable Body: Plant Building Skins Switcher + Achievement Cards */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 hud-scroll">
+          {/* Plant Building Skins Switcher + Monuments + Achievement Cards */}
+          <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-5">
           {/* Plant-Wide Building Skins Switcher */}
           <div className="border border-slate-800 bg-slate-950/75 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -614,6 +650,7 @@ export const AchievementsModal: React.FC<AchievementsModalProps> = ({
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
       </div>

@@ -17,8 +17,8 @@ export const BankruptcyModal: React.FC<BankruptcyModalProps> = ({
 }) => {
   const cum = state.cumulative;
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-slate-900 border-2 border-red-500 shadow-2xl p-6 space-y-5">
+    <div className="fixed inset-0 z-50 bg-slate-950/85 flex items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto hud-scroll bg-slate-900 border-2 border-red-500 shadow-2xl p-5 sm:p-6 space-y-5">
         <div className="pb-3 border-b border-slate-800">
           <h2 className="font-display font-bold text-lg text-red-400 tracking-wide">
             {t.bankruptTitle}
@@ -69,18 +69,18 @@ export const BankruptcyModal: React.FC<BankruptcyModalProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onRestart}
-            className="py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] py-2.5 px-4 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-sm transition-colors cursor-pointer"
           >
             {t.restartSandbox}
           </button>
           <button
             type="button"
             onClick={onReturnTitle}
-            className="py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-display font-bold text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] py-2.5 px-4 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-600 font-display font-bold text-sm transition-colors cursor-pointer"
           >
             {t.returnTitle}
           </button>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Search, X } from './PixelIcons';
+import { ArrowLeft, ArrowRight, ChevronRight, Search, X } from './PixelIcons';
 import { Translations } from '../game/i18n';
 import { getExpLevelInfo, getMissingPrerequisites, getUnitOutputMultiplier } from '../game/simulation';
 import { getSpriteAtlas } from '../game/sprites';
@@ -43,6 +43,9 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
   onClose,
 }) => {
   const [selected, setSelected] = useState<CommodityId>(initialCommodity ?? 'urea');
+  const [mobileView, setMobileView] = useState<'list' | 'detail'>(
+    initialCommodity ? 'detail' : 'list'
+  );
   const [query, setQuery] = useState('');
   const [catFilter, setCatFilter] = useState<CommodityCategory | 'all'>('all');
 
@@ -106,10 +109,10 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
     return (
       <div
         key={unitId}
-        className="py-3 border-b border-slate-800/80 last:border-b-0 flex flex-col gap-2"
+        className="py-3.5 sm:py-3 border-b border-slate-800/80 last:border-b-0 flex flex-col gap-2.5 sm:gap-2"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
             <img
               src={atlas.icons[unitId]}
               alt={uText.short}
@@ -117,7 +120,7 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
               style={{ imageRendering: 'pixelated' }}
             />
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
                 <span className="text-xs font-bold text-slate-100">{uText.name}</span>
                 <span className="text-[10px] font-mono text-slate-400 tabular-nums">
                   {uDef.width}×{uDef.height} · ${(uDef.capEx / 1000).toFixed(0)}k
@@ -142,21 +145,23 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
 
           {isUnlocked ? (
             <button
+              type="button"
               onClick={() => {
                 onSelectUnitToBuild(unitId);
                 onClose();
               }}
-              className="shrink-0 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors whitespace-nowrap"
+              className="self-start sm:self-auto shrink-0 px-3 py-1.5 sm:px-2.5 sm:py-1 text-[11px] font-bold uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors whitespace-nowrap cursor-pointer"
             >
               {t.encyclopediaSelectToBuild}
             </button>
           ) : (
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onOpenRoadmapEra(getEraForLevel(uDef.unlockLevel));
               }}
-              className="shrink-0 px-2 py-1 text-[10px] font-mono font-bold text-amber-300 border border-slate-700 hover:border-amber-500/60 bg-slate-900 whitespace-nowrap cursor-pointer"
+              className="self-start sm:self-auto shrink-0 px-2.5 py-1.5 sm:px-2 sm:py-1 text-[10px] font-mono font-bold text-amber-300 border border-slate-700 hover:border-amber-500/60 bg-slate-900 whitespace-nowrap cursor-pointer"
             >
               Lv {uDef.unlockLevel}
             </button>
@@ -169,8 +174,12 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
             uDef.inputs.map((inp) => (
               <button
                 key={inp.commodity}
-                onClick={() => setSelected(inp.commodity)}
-                className={`px-1.5 py-0.5 border text-left transition-colors tabular-nums ${
+                type="button"
+                onClick={() => {
+                  setSelected(inp.commodity);
+                  setMobileView('detail');
+                }}
+                className={`px-2 py-1 sm:px-1.5 sm:py-0.5 border text-left transition-colors tabular-nums cursor-pointer ${
                   inp.commodity === selected
                     ? 'border-amber-400/70 bg-amber-500/15 text-amber-200'
                     : 'border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-600'
@@ -193,8 +202,12 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
             uDef.outputs.map((out) => (
               <button
                 key={out.commodity}
-                onClick={() => setSelected(out.commodity)}
-                className={`px-1.5 py-0.5 border text-left transition-colors tabular-nums ${
+                type="button"
+                onClick={() => {
+                  setSelected(out.commodity);
+                  setMobileView('detail');
+                }}
+                className={`px-2 py-1 sm:px-1.5 sm:py-0.5 border text-left transition-colors tabular-nums cursor-pointer ${
                   out.commodity === selected
                     ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-200'
                     : 'border-slate-800 bg-slate-900 text-slate-200 hover:border-slate-600'
@@ -240,35 +253,66 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl h-[80vh] max-h-[680px] bg-slate-950 border border-slate-700 shadow-2xl flex flex-col overflow-hidden text-slate-100"
+        className="w-full h-[100dvh] sm:h-[82vh] sm:max-h-[680px] sm:max-w-4xl bg-slate-950 border-0 sm:border sm:border-slate-700 shadow-2xl flex flex-col overflow-hidden text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3 bg-slate-900/70">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold tracking-wide uppercase">{t.encyclopediaTitle}</h2>
-            <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+        <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-900/80 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {mobileView === 'detail' && (
+              <button
+                type="button"
+                onClick={() => setMobileView('list')}
+                className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-slate-950 border border-slate-700 hover:border-amber-400 text-amber-300 font-mono text-xs font-semibold transition-colors shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span>{t.encyclopediaBackToList}</span>
+              </button>
+            )}
+            <h2
+              className={`text-sm font-bold tracking-wide uppercase truncate ${
+                mobileView === 'detail' ? 'hidden md:block' : 'block'
+              }`}
+            >
+              {t.encyclopediaTitle}
+            </h2>
+            <span
+              className={`text-[11px] font-mono text-slate-400 tabular-nums shrink-0 ${
+                mobileView === 'detail' ? 'hidden md:inline' : 'inline'
+              }`}
+            >
               ({COMMODITY_ORDER.length})
             </span>
+            {mobileView === 'detail' && (
+              <span className="md:hidden text-xs font-bold text-slate-100 truncate">
+                {t.commodities[selected]}
+              </span>
+            )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-100 transition-colors"
+            className="min-h-[38px] min-w-[38px] sm:min-h-0 sm:min-w-0 flex items-center justify-center p-1.5 text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             title={t.levelCloseBtn}
+            aria-label={t.levelCloseBtn}
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Body: 2-column datasheet */}
+        {/* Body: Mobile drill-down (list <-> detail) / Desktop 2-column datasheet */}
         <div className="flex-1 flex min-h-0">
           {/* Left Index */}
-          <div className="w-64 shrink-0 border-r border-slate-800 flex flex-col min-h-0 bg-slate-900/35">
-            <div className="p-2.5 border-b border-slate-800 space-y-2">
+          <div
+            className={`${
+              mobileView === 'list' ? 'flex' : 'hidden md:flex'
+            } w-full md:w-64 md:shrink-0 md:border-r border-slate-800 flex-col min-h-0 bg-slate-900/35`}
+          >
+            <div className="p-3 md:p-2.5 border-b border-slate-800 space-y-2 shrink-0">
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -276,17 +320,18 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t.encyclopediaSearchPlaceholder}
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+                  className="w-full pl-8 pr-2.5 py-2 md:py-1.5 text-xs bg-slate-950 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
                 />
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar md:flex-wrap">
                 {CATEGORY_LIST.map((cat) => {
                   const active = catFilter === cat;
                   return (
                     <button
                       key={cat}
+                      type="button"
                       onClick={() => setCatFilter(cat)}
-                      className={`px-2 py-0.5 text-[10px] font-semibold border transition-colors ${
+                      className={`px-2.5 py-1 md:px-2 md:py-0.5 text-[11px] md:text-[10px] font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-amber-500/20 border-amber-500 text-amber-300'
                           : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -299,7 +344,7 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto divide-y divide-slate-800/60">
+            <div className="flex-1 overflow-y-auto hud-scroll divide-y divide-slate-800/60">
               {filteredCommodities.length === 0 ? (
                 <div className="p-4 text-xs text-slate-500">{t.encyclopediaNoMatches}</div>
               ) : (
@@ -311,16 +356,20 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                   return (
                     <button
                       key={cId}
-                      onClick={() => setSelected(cId)}
-                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 transition-colors ${
+                      type="button"
+                      onClick={() => {
+                        setSelected(cId);
+                        setMobileView('detail');
+                      }}
+                      className={`w-full px-3.5 md:px-3 py-3 md:py-2 text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         isSel
                           ? 'bg-slate-800/90 border-l-2 border-l-amber-400'
                           : 'hover:bg-slate-900/80 border-l-2 border-l-transparent'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-2.5 md:gap-2 min-w-0">
                         <span
-                          className="w-2 h-2 shrink-0"
+                          className="w-2.5 h-2.5 md:w-2 md:h-2 shrink-0"
                           style={{ backgroundColor: def.color }}
                         />
                         <span
@@ -331,11 +380,12 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                           {t.commodities[cId]}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px] tabular-nums">
+                      <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] md:text-[10px] tabular-nums">
                         <span className="text-slate-300">${Math.round(price)}</span>
                         <span className={unlocked ? 'text-slate-500' : 'text-amber-500'}>
                           L{def.unlockLevel}
                         </span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-500 md:hidden" />
                       </div>
                     </button>
                   );
@@ -345,11 +395,15 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
           </div>
 
           {/* Right Datasheet */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5">
+          <div
+            className={`${
+              mobileView === 'detail' ? 'flex' : 'hidden md:flex'
+            } flex-1 flex-col min-h-0 overflow-y-auto hud-scroll p-4 sm:p-5 space-y-5`}
+          >
             {/* Selected Chemical Header */}
-            <div className="pb-4 border-b border-slate-800 flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2.5">
+            <div className="pb-4 border-b border-slate-800 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className="w-3 h-3 shrink-0"
                     style={{ backgroundColor: activeDef.color }}
@@ -361,7 +415,7 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                     {t.commodityCategories[activeDef.category]}
                   </span>
                 </div>
-                <div className="mt-1.5 flex items-center gap-4 text-[11px] font-mono text-slate-400 tabular-nums">
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-slate-400 tabular-nums">
                   <span>
                     {t.encyclopediaUnlockLv} {activeDef.unlockLevel}
                   </span>
@@ -372,7 +426,7 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                 </div>
               </div>
 
-              <div className="text-right font-mono tabular-nums">
+              <div className="text-left sm:text-right font-mono tabular-nums shrink-0">
                 <div className="text-[10px] uppercase text-slate-500">{t.encyclopediaSpotPrice}</div>
                 <div className="text-lg font-bold text-emerald-400">
                   ${Math.round(spotPrice)}
@@ -387,14 +441,15 @@ export const EncyclopediaModal: React.FC<EncyclopediaModalProps> = ({
                 {t.encyclopediaProducedBy}
               </div>
               {selected === 'crude_oil' || selected === 'natural_gas' ? (
-                <div className="py-3 text-xs text-slate-300 flex items-center justify-between gap-3">
+                <div className="py-3 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-3">
                   <span>{t.encyclopediaFeedstockSource}</span>
                   <button
+                    type="button"
                     onClick={() => {
                       onSelectUnitToBuild('intake');
                       onClose();
                     }}
-                    className="px-2.5 py-1 text-[11px] font-bold uppercase bg-amber-500 hover:bg-amber-400 text-slate-950 whitespace-nowrap"
+                    className="px-3 py-1.5 sm:px-2.5 sm:py-1 text-[11px] font-bold uppercase bg-amber-500 hover:bg-amber-400 text-slate-950 whitespace-nowrap cursor-pointer"
                   >
                     {t.encyclopediaSelectToBuild}
                   </button>

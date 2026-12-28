@@ -64,7 +64,12 @@ import {
   ResearchId,
   ResearchState,
   Rotation,
+  SAVE_SLOT_IDS,
   SavePayload,
+  SaveSlotId,
+  SaveSlotRecord,
+  SaveSlotsStore,
+  SaveSlotSummary,
   STARTER_PLANT_START_EXP,
   TANK_CAPACITY,
   TURNAROUND_COST_RATIO,
@@ -77,6 +82,7 @@ import {
 } from './types';
 
 export const SAVE_STORAGE_KEY = 'chemworks_25d_save_v1';
+export const SAVE_SLOTS_STORAGE_KEY = 'chemworks_25d_save_slots_v1';
 
 // === LEVEL & EXP PROGRESSION (1..100) ===
 
@@ -609,6 +615,9 @@ export function createInitialAchievementState(): AchievementState {
     maxCleanAuditStreak: 0,
     hdpeNoTurnaroundTons: 0,
     maxHdpeNoTurnaroundTons: 0,
+    totalProducedTons: 0,
+    profitableStreak: 0,
+    maxProfitableStreak: 0,
     totalRewardCash: 0,
     totalRewardExp: 0,
   };
@@ -1948,7 +1957,23 @@ export function getAchievementProgress(
       current = state.cumulative.totalSales;
       break;
     case 'survive_market_crash':
+    case 'crash_veteran_3':
       current = state.achievements.marketCrashesSurvived;
+      break;
+    case 'profit_streak_30d':
+      current = Math.max(
+        state.achievements.profitableStreak ?? 0,
+        state.achievements.maxProfitableStreak ?? 0
+      );
+      break;
+    case 'production_1k':
+    case 'production_25k':
+      current = Math.floor(
+        Math.max(
+          state.achievements.totalProducedTons ?? 0,
+          state.cumulative.totalExportedTons ?? 0
+        )
+      );
       break;
     case 'market_event_master':
       current = state.achievements.profitableMarketEventsHandled;
@@ -2954,6 +2979,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
   };
 
   let hdpeProducedToday = 0;
+  let totalProducedToday = 0;
   const commodityProducers: Partial<Record<CommodityId, PlacedUnit[]>> = {};
   const recordProducer = (c: CommodityId, u: PlacedUnit) => {
     if (!commodityProducers[c]) commodityProducers[c] = [];
@@ -3036,6 +3062,7 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
         for (const out of def.outputs) {
           const producedQty = out.amount * actualRate * perks.yieldMult;
           produced[out.commodity] += producedQty;
+          totalProducedToday += producedQty;
           if (out.commodity === 'hdpe') {
             hdpeProducedToday += producedQty;
           }
@@ -3899,6 +3926,11 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     ? 0
     : Math.round((prevAch.hdpeNoTurnaroundTons + hdpeProducedToday) * 10) / 10;
 
+  const nextTotalProducedTons =
+    Math.round(((prevAch.totalProducedTons ?? 0) + totalProducedToday) * 10) / 10;
+  const nextProfitableStreak =
+    report.netCashflow > 0 ? (prevAch.profitableStreak ?? 0) + 1 : 0;
+
   const updatedAchievements: AchievementState = {
     ...prevAch,
     flareFreeStreak: nextFlareFreeStreak,
@@ -3929,6 +3961,9 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
     maxCleanAuditStreak: Math.max(prevAch.maxCleanAuditStreak, nextCleanAuditStreak),
     hdpeNoTurnaroundTons: nextHdpeNoTaTons,
     maxHdpeNoTurnaroundTons: Math.max(prevAch.maxHdpeNoTurnaroundTons, nextHdpeNoTaTons),
+    totalProducedTons: nextTotalProducedTons,
+    profitableStreak: nextProfitableStreak,
+    maxProfitableStreak: Math.max(prevAch.maxProfitableStreak ?? 0, nextProfitableStreak),
   };
 
   const preliminaryState: GameState = {
@@ -4018,34 +4053,11 @@ export function simulateOneDay(state: GameState): { nextState: GameState; events
   };
 }
 
-// === LOCAL STORAGE PERSISTENCE & LEGACY MIGRATION ===
+// === LOCAL STORAGE 3-SLOT PERSISTENCE & LEGACY MIGRATION ===
 
-export function saveGameToLocal(
-  gameState: GameState,
-  rotation: Rotation,
-  language: Language,
-  muted: boolean
-): void {
+function hydrateSavePayload(rawParsed: unknown): SavePayload | null {
   try {
-    const payload: SavePayload = {
-      version: 3,
-      savedAt: Date.now(),
-      gameState,
-      rotation,
-      language,
-      muted,
-    };
-    localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    // Ignore storage quota errors cleanly
-  }
-}
-
-export function loadGameFromLocal(): SavePayload | null {
-  try {
-    const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavePayload;
+    const parsed = rawParsed as SavePayload;
     if (!parsed || !parsed.gameState || !Array.isArray(parsed.gameState.units)) return null;
 
     // Migrate units: ensure every unit has a valid type, facing (0..3), and level (1..10)
@@ -4053,8 +4065,7 @@ export function loadGameFromLocal(): SavePayload | null {
       .filter((u) => Boolean(UNITS[u.type]))
       .map((u) => ({
         ...u,
-        facing:
-          u.facing === 1 || u.facing === 2 || u.facing === 3 ? u.facing : 0,
+        facing: u.facing === 1 || u.facing === 2 || u.facing === 3 ? u.facing : 0,
         level:
           typeof u.level === 'number' && u.level >= 1
             ? Math.min(MAX_UNIT_LEVEL, Math.floor(u.level))
@@ -4101,7 +4112,6 @@ export function loadGameFromLocal(): SavePayload | null {
         Math.min(expForLevel(MAX_PLAYER_LEVEL), Math.round(newMin + ratio * (newNext - newMin)))
       );
     }
-    parsed.version = 3;
 
     const baseResearch = createInitialResearchState();
     const savedResearch = parsed.gameState.research;
@@ -4165,6 +4175,12 @@ export function loadGameFromLocal(): SavePayload | null {
       maxMegaplexOptimizedStreak: Number(savedAch?.maxMegaplexOptimizedStreak) || 0,
       hdpeNoTurnaroundTons: Number(savedAch?.hdpeNoTurnaroundTons) || 0,
       maxHdpeNoTurnaroundTons: Number(savedAch?.maxHdpeNoTurnaroundTons) || 0,
+      totalProducedTons: Math.max(
+        Number(savedAch?.totalProducedTons) || 0,
+        Number(parsed.gameState.cumulative?.totalExportedTons) || 0
+      ),
+      profitableStreak: Number(savedAch?.profitableStreak) || 0,
+      maxProfitableStreak: Number(savedAch?.maxProfitableStreak) || 0,
       unlocked: savedAch?.unlocked ? { ...savedAch.unlocked } : {},
     };
 
@@ -4270,7 +4286,7 @@ export function loadGameFromLocal(): SavePayload | null {
         ? (savedSkin as BuildingSkinId)
         : 'industrial_steel';
 
-    parsed.gameState = {
+    const hydratedState: GameState = {
       ...parsed.gameState,
       units: migratedUnits,
       pipes: computeAutoPipes(migratedUnits, parsed.gameState.gridSize || INITIAL_GRID_SIZE),
@@ -4290,7 +4306,6 @@ export function loadGameFromLocal(): SavePayload | null {
         ...parsed.gameState.cumulative,
         totalEpaFines: parsed.gameState.cumulative?.totalEpaFines ?? 0,
       },
-      // Use migrated 1x-curve EXP (v2 saves preserve level & progress bar fraction)
       exp: migratedExp,
       lockDownstream: true,
       research,
@@ -4303,16 +4318,175 @@ export function loadGameFromLocal(): SavePayload | null {
       activeBuildingSkin,
     };
 
-    return parsed;
+    return {
+      version: 3,
+      savedAt: typeof parsed.savedAt === 'number' && Number.isFinite(parsed.savedAt) ? parsed.savedAt : Date.now(),
+      gameState: hydratedState,
+      rotation: parsed.rotation === 1 || parsed.rotation === 2 || parsed.rotation === 3 ? parsed.rotation : 0,
+      language: parsed.language === 'id' ? 'id' : 'en',
+      muted: Boolean(parsed.muted),
+    };
   } catch {
     return null;
   }
 }
 
-export function clearLocalSave(): void {
+export function buildSaveSlotSummary(slotId: SaveSlotId, payload: SavePayload): SaveSlotSummary {
+  const levelInfo = getExpLevelInfo(payload.gameState.exp ?? 0);
+  const unlockedCount = Object.keys(payload.gameState.achievements?.unlocked ?? {}).length;
+  return {
+    slotId,
+    savedAt: payload.savedAt,
+    day: payload.gameState.day ?? 1,
+    cash: Math.round(payload.gameState.cash ?? 0),
+    unitCount: payload.gameState.units?.length ?? 0,
+    level: levelInfo.level,
+    gridSize: payload.gameState.gridSize ?? INITIAL_GRID_SIZE,
+    achievementsUnlocked: unlockedCount,
+  };
+}
+
+function createEmptySaveSlotsStore(): SaveSlotsStore {
+  return {
+    version: 1,
+    slots: { 1: null, 2: null, 3: null },
+  };
+}
+
+function readSaveSlotsStore(): SaveSlotsStore {
   try {
-    localStorage.removeItem(SAVE_STORAGE_KEY);
+    const raw = localStorage.getItem(SAVE_SLOTS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<SaveSlotsStore>;
+      const store = createEmptySaveSlotsStore();
+      if (parsed && parsed.slots) {
+        for (const slotId of SAVE_SLOT_IDS) {
+          const entry = parsed.slots[slotId];
+          if (entry && entry.payload) {
+            const hydrated = hydrateSavePayload(entry.payload);
+            if (hydrated) {
+              store.slots[slotId] = {
+                slotId,
+                payload: hydrated,
+                summary: buildSaveSlotSummary(slotId, hydrated),
+              };
+            }
+          }
+        }
+      }
+      return store;
+    }
+
+    // One-time automatic migration from legacy single-slot key into Slot 1
+    const legacyRaw = localStorage.getItem(SAVE_STORAGE_KEY);
+    if (legacyRaw) {
+      const hydrated = hydrateSavePayload(JSON.parse(legacyRaw));
+      if (hydrated) {
+        const migratedStore = createEmptySaveSlotsStore();
+        migratedStore.slots[1] = {
+          slotId: 1,
+          payload: hydrated,
+          summary: buildSaveSlotSummary(1, hydrated),
+        };
+        try {
+          localStorage.setItem(SAVE_SLOTS_STORAGE_KEY, JSON.stringify(migratedStore));
+        } catch {
+          // Ignore quota error during migration
+        }
+        return migratedStore;
+      }
+    }
   } catch {
-    // Ignore
+    // Ignore malformed localStorage gracefully
   }
+  return createEmptySaveSlotsStore();
+}
+
+function writeSaveSlotsStore(store: SaveSlotsStore): boolean {
+  try {
+    localStorage.setItem(SAVE_SLOTS_STORAGE_KEY, JSON.stringify(store));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadAllSaveSlotSummaries(): Record<SaveSlotId, SaveSlotSummary | null> {
+  const store = readSaveSlotsStore();
+  return {
+    1: store.slots[1]?.summary ?? null,
+    2: store.slots[2]?.summary ?? null,
+    3: store.slots[3]?.summary ?? null,
+  };
+}
+
+export function loadSaveSlot(slotId: SaveSlotId): SavePayload | null {
+  const store = readSaveSlotsStore();
+  return store.slots[slotId]?.payload ?? null;
+}
+
+export function saveGameToSlot(
+  slotId: SaveSlotId,
+  gameState: GameState,
+  rotation: Rotation,
+  language: Language,
+  muted: boolean
+): { ok: boolean; record: SaveSlotRecord | null } {
+  const payload: SavePayload = {
+    version: 3,
+    savedAt: Date.now(),
+    gameState,
+    rotation,
+    language,
+    muted,
+  };
+  const record: SaveSlotRecord = {
+    slotId,
+    payload,
+    summary: buildSaveSlotSummary(slotId, payload),
+  };
+  const store = readSaveSlotsStore();
+  store.slots[slotId] = record;
+  const ok = writeSaveSlotsStore(store);
+  return { ok, record: ok ? record : null };
+}
+
+export function deleteSaveSlot(slotId: SaveSlotId): void {
+  const store = readSaveSlotsStore();
+  store.slots[slotId] = null;
+  writeSaveSlotsStore(store);
+  // Also clear legacy key if Slot 1 was deleted so it doesn't re-migrate if all slots are cleared
+  if (slotId === 1) {
+    try {
+      localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+export function getPreferredSlotForNewGame(
+  summaries: Record<SaveSlotId, SaveSlotSummary | null>
+): SaveSlotId {
+  for (const id of SAVE_SLOT_IDS) {
+    if (!summaries[id]) return id;
+  }
+  return 1;
+}
+
+export function saveGameToLocal(
+  gameState: GameState,
+  rotation: Rotation,
+  language: Language,
+  muted: boolean
+): void {
+  saveGameToSlot(1, gameState, rotation, language, muted);
+}
+
+export function loadGameFromLocal(): SavePayload | null {
+  return loadSaveSlot(1);
+}
+
+export function clearLocalSave(): void {
+  deleteSaveSlot(1);
 }
