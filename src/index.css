@@ -284,3 +284,50 @@ input[type="range"].industrial-slider::-moz-range-thumb {
   background: #eab308;
   border: 1px solid #0f172a;
 }
+
+/* Loading screen compositor-only icon animations */
+@keyframes turbineSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes steamPuffRise {
+  0% {
+    transform: translate3d(0, 6px, 0) scale(0.65);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.78;
+  }
+  75% {
+    opacity: 0.36;
+  }
+  100% {
+    transform: translate3d(var(--steam-drift, 0px), -22px, 0) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.animate-turbine-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: turbineSpin 2.2s linear infinite;
+}
+
+.animate-steam-puff {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: steamPuffRise 1.95s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-turbine-spin,
+  .animate-steam-puff {
+    animation: none;
+  }
+}
+

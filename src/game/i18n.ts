@@ -17,9 +17,22 @@ import {
   UnitTypeId,
 } from './types';
 
+export type LoadingStageKey =
+  | 'boot_fonts'
+  | 'boot_sprites'
+  | 'boot_state'
+  | 'boot_canvas'
+  | 'plant_load_save'
+  | 'plant_init_new'
+  | 'plant_sprites'
+  | 'plant_piping'
+  | 'plant_canvas'
+  | 'ready';
+
 export interface Translations {
   appTitle: string;
   appSubtitle: string;
+  loadingStages: Record<LoadingStageKey, string>;
   // Title screen
   continueSaved: string;
   startEmptyPad: string;
@@ -1425,6 +1438,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         actionLabel: 'Select Industrial Filter',
       },
     },
+    loadingStages: {
+      boot_fonts: 'Loading control-room typography...',
+      boot_sprites: 'Generating 2.5D plant sprites...',
+      boot_state: 'Restoring saved facilities...',
+      boot_canvas: 'Rendering isometric viewport...',
+      plant_load_save: 'Loading saved facility...',
+      plant_init_new: 'Preparing plant blueprint...',
+      plant_sprites: 'Warming facility hardware sprites...',
+      plant_piping: 'Routing process piping & utilities...',
+      plant_canvas: 'Painting facility viewport...',
+      ready: 'Plant systems ready',
+    },
   },
   id: {
     appTitle: 'Process Engineering Tycoon',
@@ -2311,6 +2336,18 @@ export const TRANSLATIONS: Record<Language, Translations> = {
         ],
         actionLabel: 'Pilih Filter Industri',
       },
+    },
+    loadingStages: {
+      boot_fonts: 'Memuat tipografi ruang kontrol...',
+      boot_sprites: 'Membuat sprite pabrik 2.5D...',
+      boot_state: 'Memulihkan data pabrik tersimpan...',
+      boot_canvas: 'Merender tampilan isometrik...',
+      plant_load_save: 'Memuat pabrik tersimpan...',
+      plant_init_new: 'Menyiapkan cetak biru pabrik...',
+      plant_sprites: 'Menyiapkan sprite peralatan...',
+      plant_piping: 'Menghubungkan jalur pipa & utilitas...',
+      plant_canvas: 'Menggambar tampilan fasilitas...',
+      ready: 'Sistem pabrik siap',
     },
   },
 };

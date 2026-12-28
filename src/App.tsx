@@ -20,6 +20,7 @@ import { EncyclopediaModal } from './components/EncyclopediaModal';
 import { ExitToMenuModal } from './components/ExitToMenuModal';
 import { LevelRoadmapModal } from './components/LevelRoadmapModal';
 import { LevelStatusOverlay } from './components/LevelStatusOverlay';
+import { LoadingScreen } from './components/LoadingScreen';
 import { ResearchModal } from './components/ResearchModal';
 import { RightPanel } from './components/RightPanel';
 import { TickerAndAlerts } from './components/TickerAndAlerts';
@@ -31,7 +32,7 @@ import {
   TutorialModal,
 } from './components/TutorialModal';
 import { audio } from './game/audio';
-import { getLevelRankTitle, TRANSLATIONS } from './game/i18n';
+import { getLevelRankTitle, LoadingStageKey, TRANSLATIONS } from './game/i18n';
 import { computeAutoPipes } from './game/piping';
 import {
   CameraState,
@@ -76,7 +77,11 @@ import {
   startResearch,
   upgradeUnit,
 } from './game/simulation';
-import { getSpriteAtlas } from './game/sprites';
+import {
+  buildSpriteAtlasAsync,
+  prewarmPlantSpritesAsync,
+  SpriteAtlas,
+} from './game/sprites';
 import {
   ACHIEVEMENTS,
   AchievementId,
@@ -128,43 +133,98 @@ function centerCameraOnPad(gridSize: number, zoom = 1.0): CameraState {
   return { x: center.wx, y: center.wy - 10, zoom };
 }
 
-export default function App() {
-  const atlas = useMemo(() => getSpriteAtlas(), []);
+function waitFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    window.requestAnimationFrame(() => resolve());
+  });
+}
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
+function waitFontsReady(timeoutMs = 1500): Promise<void> {
+  if (typeof document === 'undefined' || !('fonts' in document) || !document.fonts?.ready) {
+    return Promise.resolve();
+  }
+  return Promise.race([
+    document.fonts.ready.then(() => undefined),
+    sleepMs(timeoutMs),
+  ]);
+}
+
+interface GameWorkspaceProps {
+  initialAtlas: SpriteAtlas;
+  initialSaveSlots: Record<SaveSlotId, SaveSlotSummary | null>;
+  initialDemoState: GameState;
+  initialLanguage: Language;
+  initialMuted: boolean;
+  onFirstCanvasFrame: () => void;
+}
+
+function GameWorkspace({
+  initialAtlas,
+  initialSaveSlots,
+  initialDemoState,
+  initialLanguage,
+  initialMuted,
+  onFirstCanvasFrame,
+}: GameWorkspaceProps) {
+  const atlas = initialAtlas;
   const rendererRef = useRef<IsoSceneRenderer | null>(null);
   if (!rendererRef.current) {
     rendererRef.current = new IsoSceneRenderer();
   }
 
+  // Track real canvas frame completion for boot & plant transition readiness gates
+  const firstFrameNotifiedRef = useRef<boolean>(false);
+  const canvasFrameSeqRef = useRef<number>(0);
+  const canvasFrameWaiterRef = useRef<{ target: number; resolve: () => void } | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+  const plantTransitionBusyRef = useRef<boolean>(false);
+
+  const [plantLoading, setPlantLoading] = useState<{
+    active: boolean;
+    fadingOut: boolean;
+    progress: number;
+    stage: LoadingStageKey;
+    subtitle: string | null;
+  }>({
+    active: false,
+    fadingOut: false,
+    progress: 0,
+    stage: 'plant_init_new',
+    subtitle: null,
+  });
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   // Load all 3 localStorage save slot summaries (auto-migrating any legacy single-slot save into Slot 1)
-  const [saveSlots, setSaveSlots] = useState<Record<SaveSlotId, SaveSlotSummary | null>>(() =>
-    loadAllSaveSlotSummaries()
+  const [saveSlots, setSaveSlots] = useState<Record<SaveSlotId, SaveSlotSummary | null>>(
+    () => initialSaveSlots
   );
   const [activeSaveSlot, setActiveSaveSlot] = useState<SaveSlotId>(() => {
-    const summaries = loadAllSaveSlotSummaries();
-    return summaries[1] ? 1 : summaries[2] ? 2 : summaries[3] ? 3 : 1;
+    return initialSaveSlots[1] ? 1 : initialSaveSlots[2] ? 2 : initialSaveSlots[3] ? 3 : 1;
   });
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<boolean>(false);
   const [justSaved, setJustSaved] = useState<boolean>(false);
   const [showExitConfirm, setShowExitConfirm] = useState<boolean>(false);
   const [mode, setMode] = useState<GameMode>('TITLE');
-  const [language, setLanguage] = useState<Language>(() => {
-    const initialSlot = loadSaveSlot(1) ?? loadSaveSlot(2) ?? loadSaveSlot(3);
-    return initialSlot?.language ?? 'en';
-  });
-  const [muted, setMuted] = useState<boolean>(() => {
-    const initialSlot = loadSaveSlot(1) ?? loadSaveSlot(2) ?? loadSaveSlot(3);
-    return initialSlot?.muted ?? false;
-  });
+  const [language, setLanguage] = useState<Language>(initialLanguage);
+  const [muted, setMuted] = useState<boolean>(initialMuted);
   const [rotation, setRotation] = useState<Rotation>(0);
   const [speed, setSpeed] = useState<SimSpeed>(0);
   const [lastStartVariant, setLastStartVariant] = useState<'empty' | 'starter'>('starter');
 
   // Show a lively starter plant behind the Title Screen
-  const [gameState, setGameState] = useState<GameState>(() => {
-    const demo = createStarterPlantState();
-    const ticked = simulateOneDay(demo);
-    return { ...ticked.nextState, day: 1, cash: demo.cash };
-  });
+  const [gameState, setGameState] = useState<GameState>(() => initialDemoState);
 
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<UnitTypeId | 'demolish' | null>(null);
@@ -557,24 +617,114 @@ export default function App() {
     }
   }, [activeTool]);
 
-  // Launch handlers
-  const handleLoadSlot = useCallback(
-    (slotId: SaveSlotId) => {
-      audio.unlock();
-      audio.playClick();
-      const loaded = loadSaveSlot(slotId);
-      if (!loaded) return;
-      setActiveSaveSlot(slotId);
-      activeSaveSlotRef.current = slotId;
-      setHasUnsavedChanges(false);
+  const waitForNextCanvasFrame = useCallback((timeoutMs = 1400): Promise<void> => {
+    const target = canvasFrameSeqRef.current + 1;
+    return Promise.race([
+      new Promise<void>((resolve) => {
+        canvasFrameWaiterRef.current = { target, resolve };
+      }),
+      sleepMs(timeoutMs),
+    ]).then(() => {
+      canvasFrameWaiterRef.current = null;
+      return waitFrame();
+    });
+  }, []);
+
+  const runPlantTransition = useCallback(
+    async (config: {
+      initialStage: 'plant_load_save' | 'plant_init_new';
+      subtitle: string | null;
+      prepare: () => {
+        nextState: GameState;
+        nextRotation: Rotation;
+        nextMode: GameMode;
+        targetSlot: SaveSlotId;
+        nextUnsaved: boolean;
+        nextLanguage?: Language;
+        nextMuted?: boolean;
+        alreadyProfitable: boolean;
+        dayProgressVal: number;
+        lastVariant?: 'empty' | 'starter';
+        onReady?: () => void;
+      } | null;
+    }) => {
+      if (plantTransitionBusyRef.current) return;
+      plantTransitionBusyRef.current = true;
+
+      setPlantLoading({
+        active: true,
+        fadingOut: false,
+        progress: 12,
+        stage: config.initialStage,
+        subtitle: config.subtitle,
+      });
+
+      // Let the loading screen paint solidly before hydrating the plant
+      await waitFrame();
+      if (!isMountedRef.current) return;
+
+      const prepared = config.prepare();
+      if (!prepared) {
+        plantTransitionBusyRef.current = false;
+        setPlantLoading((prev) => ({ ...prev, active: false, fadingOut: false }));
+        return;
+      }
+
+      if (prepared.nextLanguage) {
+        setLanguage(prepared.nextLanguage);
+      }
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        progress: 36,
+        stage: 'plant_sprites',
+      }));
+      await waitFrame();
+      if (!isMountedRef.current) return;
+
+      // Pre-warm upgraded & skinned sprites for placed units so frame 1 is stutter-free
+      await prewarmPlantSpritesAsync(
+        atlas,
+        prepared.nextState.units,
+        prepared.nextState.activeBuildingSkin,
+        (ratio) => {
+          if (!isMountedRef.current) return;
+          setPlantLoading((prev) => ({
+            ...prev,
+            progress: Math.max(prev.progress, 36 + Math.round(ratio * 34)),
+          }));
+        }
+      );
+      if (!isMountedRef.current) return;
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        progress: 74,
+        stage: 'plant_piping',
+      }));
+      await waitFrame();
+      if (!isMountedRef.current) return;
+
+      // Pre-compute pipe routing & hydrate full plant state
+      computeAutoPipes(prepared.nextState.units, prepared.nextState.gridSize);
+
+      if (prepared.lastVariant) {
+        setLastStartVariant(prepared.lastVariant);
+      }
+      setActiveSaveSlot(prepared.targetSlot);
+      activeSaveSlotRef.current = prepared.targetSlot;
+      setHasUnsavedChanges(prepared.nextUnsaved);
       setJustSaved(false);
       setShowExitConfirm(false);
       pausedForExitSpeedRef.current = null;
-      setGameState(loaded.gameState);
-      setRotation(loaded.rotation);
-      setLanguage(loaded.language);
-      setMuted(loaded.muted);
-      cameraRef.current = centerCameraOnPad(loaded.gameState.gridSize, 1.0);
+      setGameState(prepared.nextState);
+      stateRef.current = prepared.nextState;
+      setRotation(prepared.nextRotation);
+      rotationRef.current = prepared.nextRotation;
+      if (prepared.nextMuted !== undefined) {
+        setMuted(prepared.nextMuted);
+      }
+      cameraRef.current = centerCameraOnPad(prepared.nextState.gridSize, 1.0);
       setZoomDisplay(100);
       setSelectedUnitId(null);
       setRightPanelOpen(false);
@@ -597,23 +747,94 @@ export default function App() {
       setPausedForTutorialSpeed(null);
       pausedForTutorialSpeedRef.current = null;
       setGuideTab('startup');
-      const alreadyProfitable =
-        loaded.gameState.lastReport.netCashflow > 0 || loaded.gameState.cumulative.totalSales > 0;
-      setProfitAchieved(alreadyProfitable);
-      profitAchievedRef.current = alreadyProfitable;
+      setProfitAchieved(prepared.alreadyProfitable);
+      profitAchievedRef.current = prepared.alreadyProfitable;
       setSpeed(0);
       simAccumMsRef.current = 0;
-      const savedHour = loaded.gameState.intraday?.hour ?? 0;
-      setDayProgress(Math.min(0.999, Math.max(0, savedHour / 24)));
-      const nextMode =
-        loaded.gameState.cash < 0 &&
-        (loaded.gameState.negativeCashDays ?? 0) >= BANKRUPTCY_NEGATIVE_DAYS
-          ? 'BANKRUPT'
-          : 'PLAYING';
-      setMode(nextMode);
-      if (nextMode === 'PLAYING') maybeAutoOpenTutorial();
+      setDayProgress(prepared.dayProgressVal);
+      setMode(prepared.nextMode);
+      modeRef.current = prepared.nextMode;
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        progress: 90,
+        stage: 'plant_canvas',
+      }));
+
+      // Wait for the isometric canvas to actually render a frame of the newly loaded plant
+      await waitForNextCanvasFrame();
+      if (!isMountedRef.current) return;
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        progress: 100,
+        stage: 'ready',
+      }));
+      await sleepMs(140);
+      if (!isMountedRef.current) return;
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        fadingOut: true,
+      }));
+      await sleepMs(280);
+      if (!isMountedRef.current) return;
+
+      setPlantLoading((prev) => ({
+        ...prev,
+        active: false,
+        fadingOut: false,
+      }));
+      plantTransitionBusyRef.current = false;
+      prepared.onReady?.();
     },
-    [maybeAutoOpenTutorial]
+    [atlas, waitForNextCanvasFrame]
+  );
+
+  // Launch handlers
+  const handleLoadSlot = useCallback(
+    (slotId: SaveSlotId) => {
+      audio.unlock();
+      audio.playClick();
+      const tCur = TRANSLATIONS[languageRef.current];
+      const summary = saveSlots[slotId];
+      const subtitle = summary
+        ? `${tCur.saveSlotLabel} ${slotId} · ${tCur.savedDayLabel} ${summary.day}`
+        : `${tCur.saveSlotLabel} ${slotId}`;
+
+      void runPlantTransition({
+        initialStage: 'plant_load_save',
+        subtitle,
+        prepare: () => {
+          const loaded = loadSaveSlot(slotId);
+          if (!loaded) return null;
+          const alreadyProfitable =
+            loaded.gameState.lastReport.netCashflow > 0 ||
+            loaded.gameState.cumulative.totalSales > 0;
+          const savedHour = loaded.gameState.intraday?.hour ?? 0;
+          const nextMode: GameMode =
+            loaded.gameState.cash < 0 &&
+            (loaded.gameState.negativeCashDays ?? 0) >= BANKRUPTCY_NEGATIVE_DAYS
+              ? 'BANKRUPT'
+              : 'PLAYING';
+          return {
+            nextState: loaded.gameState,
+            nextRotation: loaded.rotation,
+            nextMode,
+            targetSlot: slotId,
+            nextUnsaved: false,
+            nextLanguage: loaded.language,
+            nextMuted: loaded.muted,
+            alreadyProfitable,
+            dayProgressVal: Math.min(0.999, Math.max(0, savedHour / 24)),
+            onReady: () => {
+              if (nextMode === 'PLAYING') maybeAutoOpenTutorial();
+            },
+          };
+        },
+      });
+    },
+    [maybeAutoOpenTutorial, runPlantTransition, saveSlots]
   );
 
   const handleDeleteSlot = useCallback((slotId: SaveSlotId) => {
@@ -625,96 +846,56 @@ export default function App() {
   const handleStartStarter = useCallback(() => {
     audio.unlock();
     audio.playClick();
-    const summaries = loadAllSaveSlotSummaries();
-    const targetSlot = getPreferredSlotForNewGame(summaries);
-    const fresh = createStarterPlantState();
-    setLastStartVariant('starter');
-    setActiveSaveSlot(targetSlot);
-    activeSaveSlotRef.current = targetSlot;
-    setHasUnsavedChanges(true);
-    setJustSaved(false);
-    setShowExitConfirm(false);
-    pausedForExitSpeedRef.current = null;
-    setGameState(fresh);
-    setRotation(0);
-    cameraRef.current = centerCameraOnPad(fresh.gridSize, 1.0);
-    setZoomDisplay(100);
-    setSelectedUnitId(null);
-    setRightPanelOpen(false);
-    setActiveTool(null);
-    setPendingPlacement(null);
-    pendingPlacementRef.current = null;
-    setHoveredCanvasUnit(null);
-    setLevelToast(null);
-    setPendingConfirm(null);
-    setShowLevelModal(false);
-    setShowEncyclopedia(false);
-    setShowResearch(false);
-    setShowAchievements(false);
-    setAchievementQueue([]);
-    setEventToast(null);
-    setMilestoneQueue([]);
-    milestoneQueueRef.current = [];
-    setReplayingMilestoneId(null);
-    replayingMilestoneIdRef.current = null;
-    setPausedForTutorialSpeed(null);
-    pausedForTutorialSpeedRef.current = null;
-    setGuideTab('startup');
-    setProfitAchieved(false);
-    profitAchievedRef.current = false;
-    setSpeed(0);
-    simAccumMsRef.current = 0;
-    setDayProgress(0);
-    setMode('PLAYING');
-    maybeAutoOpenTutorial();
-  }, [maybeAutoOpenTutorial]);
+    const tCur = TRANSLATIONS[languageRef.current];
+
+    void runPlantTransition({
+      initialStage: 'plant_init_new',
+      subtitle: tCur.startStarterPlant,
+      prepare: () => {
+        const summaries = loadAllSaveSlotSummaries();
+        const targetSlot = getPreferredSlotForNewGame(summaries);
+        const fresh = createStarterPlantState();
+        return {
+          nextState: fresh,
+          nextRotation: 0,
+          nextMode: 'PLAYING',
+          targetSlot,
+          nextUnsaved: true,
+          alreadyProfitable: false,
+          dayProgressVal: 0,
+          lastVariant: 'starter',
+          onReady: () => maybeAutoOpenTutorial(),
+        };
+      },
+    });
+  }, [maybeAutoOpenTutorial, runPlantTransition]);
 
   const handleStartEmpty = useCallback(() => {
     audio.unlock();
     audio.playClick();
-    const summaries = loadAllSaveSlotSummaries();
-    const targetSlot = getPreferredSlotForNewGame(summaries);
-    const fresh = createEmptySandboxState();
-    setLastStartVariant('empty');
-    setActiveSaveSlot(targetSlot);
-    activeSaveSlotRef.current = targetSlot;
-    setHasUnsavedChanges(true);
-    setJustSaved(false);
-    setShowExitConfirm(false);
-    pausedForExitSpeedRef.current = null;
-    setGameState(fresh);
-    setRotation(0);
-    cameraRef.current = centerCameraOnPad(fresh.gridSize, 1.0);
-    setZoomDisplay(100);
-    setSelectedUnitId(null);
-    setRightPanelOpen(false);
-    setActiveTool(null);
-    setPendingPlacement(null);
-    pendingPlacementRef.current = null;
-    setHoveredCanvasUnit(null);
-    setLevelToast(null);
-    setPendingConfirm(null);
-    setShowLevelModal(false);
-    setShowEncyclopedia(false);
-    setShowResearch(false);
-    setShowAchievements(false);
-    setAchievementQueue([]);
-    setEventToast(null);
-    setMilestoneQueue([]);
-    milestoneQueueRef.current = [];
-    setReplayingMilestoneId(null);
-    replayingMilestoneIdRef.current = null;
-    setPausedForTutorialSpeed(null);
-    pausedForTutorialSpeedRef.current = null;
-    setGuideTab('startup');
-    setProfitAchieved(false);
-    profitAchievedRef.current = false;
-    setSpeed(0);
-    simAccumMsRef.current = 0;
-    setDayProgress(0);
-    setMode('PLAYING');
-    setShowTutorial(true);
-  }, []);
+    const tCur = TRANSLATIONS[languageRef.current];
+
+    void runPlantTransition({
+      initialStage: 'plant_init_new',
+      subtitle: tCur.startEmptyPad,
+      prepare: () => {
+        const summaries = loadAllSaveSlotSummaries();
+        const targetSlot = getPreferredSlotForNewGame(summaries);
+        const fresh = createEmptySandboxState();
+        return {
+          nextState: fresh,
+          nextRotation: 0,
+          nextMode: 'PLAYING',
+          targetSlot,
+          nextUnsaved: true,
+          alreadyProfitable: false,
+          dayProgressVal: 0,
+          lastVariant: 'empty',
+          onReady: () => setShowTutorial(true),
+        };
+      },
+    });
+  }, [runPlantTransition]);
 
   const handleRestartFromBankrupt = useCallback(() => {
     if (lastStartVariant === 'empty') {
@@ -1781,6 +1962,21 @@ export default function App() {
             flareLabel: TRANSLATIONS[languageRef.current].flareStackLabel,
           });
 
+          // Notify readiness gates that a real isometric canvas frame has painted
+          canvasFrameSeqRef.current += 1;
+          if (!firstFrameNotifiedRef.current) {
+            firstFrameNotifiedRef.current = true;
+            onFirstCanvasFrame();
+          }
+          if (
+            canvasFrameWaiterRef.current &&
+            canvasFrameSeqRef.current >= canvasFrameWaiterRef.current.target
+          ) {
+            const resolveWaiter = canvasFrameWaiterRef.current.resolve;
+            canvasFrameWaiterRef.current = null;
+            resolveWaiter();
+          }
+
           // Sync 60fps screen-anchored floating placement confirmation bar
           if (placementBarRef.current && pendingPlacementRef.current && modeRef.current === 'PLAYING') {
             const pp = pendingPlacementRef.current;
@@ -1831,7 +2027,13 @@ export default function App() {
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [enqueueAchievements, notifyProgression, showOperationalToast, triggerMilestoneTutorialsIfCrossed]);
+  }, [
+    enqueueAchievements,
+    notifyProgression,
+    onFirstCanvasFrame,
+    showOperationalToast,
+    triggerMilestoneTutorialsIfCrossed,
+  ]);
 
   // Pointer interaction state
   const dragRef = useRef<{
@@ -2875,6 +3077,187 @@ export default function App() {
           onReturnTitle={handleRequestReturnToTitle}
         />
       )}
+
+      {/* Plant Launch / Save Load Transition Loading Screen */}
+      {plantLoading.active && (
+        <LoadingScreen
+          t={t}
+          progress={plantLoading.progress}
+          stage={plantLoading.stage}
+          fadingOut={plantLoading.fadingOut}
+          subtitle={plantLoading.subtitle}
+        />
+      )}
     </div>
+  );
+}
+
+export default function App() {
+  const initialPreferences = useMemo(() => {
+    const initialSlot = loadSaveSlot(1) ?? loadSaveSlot(2) ?? loadSaveSlot(3);
+    return {
+      language: (initialSlot?.language ?? 'en') as Language,
+      muted: initialSlot?.muted ?? false,
+    };
+  }, []);
+
+  const [bootBundle, setBootBundle] = useState<{
+    atlas: SpriteAtlas;
+    saveSlots: Record<SaveSlotId, SaveSlotSummary | null>;
+    demoState: GameState;
+  } | null>(null);
+
+  const [bootLoading, setBootLoading] = useState<{
+    active: boolean;
+    fadingOut: boolean;
+    progress: number;
+    stage: LoadingStageKey;
+  }>({
+    active: true,
+    fadingOut: false,
+    progress: 6,
+    stage: 'boot_fonts',
+  });
+
+  const firstCanvasFrameDoneRef = useRef<boolean>(false);
+  const firstCanvasFrameResolveRef = useRef<(() => void) | null>(null);
+
+  const handleFirstCanvasFrame = useCallback(() => {
+    firstCanvasFrameDoneRef.current = true;
+    if (firstCanvasFrameResolveRef.current) {
+      const resolve = firstCanvasFrameResolveRef.current;
+      firstCanvasFrameResolveRef.current = null;
+      resolve();
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const runBootSequence = async () => {
+      // Stage 1: Wait for self-hosted control-room fonts
+      await waitFrame();
+      if (cancelled) return;
+      setBootLoading({
+        active: true,
+        fadingOut: false,
+        progress: 14,
+        stage: 'boot_fonts',
+      });
+      await waitFontsReady(1500);
+      if (cancelled) return;
+
+      // Stage 2: Build 2.5D procedural sprite atlas asynchronously in non-blocking batches
+      setBootLoading({
+        active: true,
+        fadingOut: false,
+        progress: 25,
+        stage: 'boot_sprites',
+      });
+      const builtAtlas = await buildSpriteAtlasAsync((ratio) => {
+        if (cancelled) return;
+        setBootLoading((prev) => ({
+          ...prev,
+          progress: Math.max(prev.progress, 25 + Math.round(ratio * 47)),
+        }));
+      });
+      if (cancelled) return;
+
+      // Stage 3: Restore saved slots & initialize Title Screen preview plant
+      setBootLoading({
+        active: true,
+        fadingOut: false,
+        progress: 76,
+        stage: 'boot_state',
+      });
+      await waitFrame();
+      if (cancelled) return;
+
+      const summaries = loadAllSaveSlotSummaries();
+      const demo = createStarterPlantState();
+      const ticked = simulateOneDay(demo);
+      const demoState: GameState = { ...ticked.nextState, day: 1, cash: demo.cash };
+      computeAutoPipes(demoState.units, demoState.gridSize);
+
+      setBootBundle({
+        atlas: builtAtlas,
+        saveSlots: summaries,
+        demoState,
+      });
+
+      // Stage 4: Mount game workspace underneath and wait for first real painted canvas frame
+      setBootLoading({
+        active: true,
+        fadingOut: false,
+        progress: 90,
+        stage: 'boot_canvas',
+      });
+
+      if (!firstCanvasFrameDoneRef.current) {
+        await Promise.race([
+          new Promise<void>((resolve) => {
+            firstCanvasFrameResolveRef.current = resolve;
+          }),
+          sleepMs(1800),
+        ]);
+      }
+      await waitFrame();
+      if (cancelled) return;
+
+      // Stage 5: Confirmed ready — show 100% briefly, then smoothly fade out
+      setBootLoading({
+        active: true,
+        fadingOut: false,
+        progress: 100,
+        stage: 'ready',
+      });
+      await sleepMs(160);
+      if (cancelled) return;
+
+      setBootLoading((prev) => ({
+        ...prev,
+        fadingOut: true,
+      }));
+      await sleepMs(300);
+      if (cancelled) return;
+
+      setBootLoading((prev) => ({
+        ...prev,
+        active: false,
+        fadingOut: false,
+      }));
+    };
+
+    void runBootSequence();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const bootTranslations = TRANSLATIONS[initialPreferences.language];
+
+  return (
+    <>
+      {bootBundle && (
+        <GameWorkspace
+          initialAtlas={bootBundle.atlas}
+          initialSaveSlots={bootBundle.saveSlots}
+          initialDemoState={bootBundle.demoState}
+          initialLanguage={initialPreferences.language}
+          initialMuted={initialPreferences.muted}
+          onFirstCanvasFrame={handleFirstCanvasFrame}
+        />
+      )}
+
+      {bootLoading.active && (
+        <LoadingScreen
+          t={bootTranslations}
+          progress={bootLoading.progress}
+          stage={bootLoading.stage}
+          fadingOut={bootLoading.fadingOut}
+        />
+      )}
+    </>
   );
 }

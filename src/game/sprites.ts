@@ -735,11 +735,20 @@ function makeThumbnailIcon(entry: SpriteEntry): string {
 }
 
 let cachedAtlas: SpriteAtlas | null = null;
+let atlasBuildPromise: Promise<SpriteAtlas> | null = null;
 
-export function getSpriteAtlas(): SpriteAtlas {
-  if (cachedAtlas) return cachedAtlas;
+function yieldAnimationFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => resolve());
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
 
-  const primitives: SpritePrimitives = {
+function createSpritePrimitives(): SpritePrimitives {
+  return {
     createPixelCanvas,
     isoPt,
     drawPolygon,
@@ -758,8 +767,10 @@ export function getSpriteAtlas(): SpriteAtlas {
       HAZARD_ORANGE,
     },
   };
+}
 
-  const units: Record<string, SpriteEntry> = {
+function buildCoreUnitSprites(): Record<string, SpriteEntry> {
+  return {
     intake_2x2: drawIntakeSprite(2, 2),
     cdu_2x3: drawCduSprite(2, 3),
     cdu_3x2: drawCduSprite(3, 2),
@@ -771,17 +782,14 @@ export function getSpriteAtlas(): SpriteAtlas {
     cogen_2x2: drawCogenSprite(2, 2),
     tank_2x2: drawTankSprite(2, 2),
     export_2x2: drawExportSprite(2, 2),
-    ...buildExtraSprites(primitives),
   };
+}
 
-  const icons = {} as Record<UnitTypeId, string>;
-  for (const id of UNIT_ORDER) {
-    const def = UNITS[id];
-    const key = `${id}_${def.width}x${def.height}`;
-    const entry = units[key];
-    icons[id] = entry ? makeThumbnailIcon(entry) : '';
-  }
-
+function finalizeAtlas(
+  primitives: SpritePrimitives,
+  units: Record<string, SpriteEntry>,
+  icons: Record<UnitTypeId, string>
+): SpriteAtlas {
   const upgradedSpriteCache = new Map<string, SpriteEntry>();
   const skinnedSpriteCache = new Map<string, SpriteEntry>();
   const upgradedIconCache = new Map<string, string>();
@@ -893,7 +901,7 @@ export function getSpriteAtlas(): SpriteAtlas {
     return dataUrl;
   };
 
-  cachedAtlas = {
+  return {
     units,
     icons,
     getUpgradedUnitSprite,
@@ -902,6 +910,134 @@ export function getSpriteAtlas(): SpriteAtlas {
     flareStack: drawFlareStackSprite(),
     padTiles: [drawConcretePadTile(0), drawConcretePadTile(1), drawConcretePadTile(2)],
   };
+}
 
+export function isSpriteAtlasReady(): boolean {
+  return cachedAtlas !== null;
+}
+
+export function getSpriteAtlas(): SpriteAtlas {
+  if (cachedAtlas) return cachedAtlas;
+
+  const primitives = createSpritePrimitives();
+  const units: Record<string, SpriteEntry> = {
+    ...buildCoreUnitSprites(),
+    ...buildExtraSprites(primitives),
+  };
+
+  const icons = {} as Record<UnitTypeId, string>;
+  for (const id of UNIT_ORDER) {
+    const def = UNITS[id];
+    const key = `${id}_${def.width}x${def.height}`;
+    const entry = units[key];
+    icons[id] = entry ? makeThumbnailIcon(entry) : '';
+  }
+
+  cachedAtlas = finalizeAtlas(primitives, units, icons);
   return cachedAtlas;
 }
+
+/**
+ * Non-blocking chunked sprite atlas builder for the boot loading screen.
+ * Yields to animation frames between synthesis batches so the turbine animation stays 60fps.
+ */
+export function buildSpriteAtlasAsync(
+  onProgress?: (ratio: number) => void
+): Promise<SpriteAtlas> {
+  if (cachedAtlas) {
+    onProgress?.(1);
+    return Promise.resolve(cachedAtlas);
+  }
+  if (atlasBuildPromise) {
+    return atlasBuildPromise.then((atlas) => {
+      onProgress?.(1);
+      return atlas;
+    });
+  }
+
+  atlasBuildPromise = (async () => {
+    const primitives = createSpritePrimitives();
+    onProgress?.(0.05);
+    await yieldAnimationFrame();
+
+    const coreUnits = buildCoreUnitSprites();
+    onProgress?.(0.28);
+    await yieldAnimationFrame();
+
+    const extraUnits = buildExtraSprites(primitives);
+    const units: Record<string, SpriteEntry> = {
+      ...coreUnits,
+      ...extraUnits,
+    };
+    onProgress?.(0.56);
+    await yieldAnimationFrame();
+
+    const icons = {} as Record<UnitTypeId, string>;
+    const batchSize = 10;
+    for (let i = 0; i < UNIT_ORDER.length; i += batchSize) {
+      const end = Math.min(UNIT_ORDER.length, i + batchSize);
+      for (let j = i; j < end; j++) {
+        const id = UNIT_ORDER[j];
+        const def = UNITS[id];
+        const key = `${id}_${def.width}x${def.height}`;
+        const entry = units[key];
+        icons[id] = entry ? makeThumbnailIcon(entry) : '';
+      }
+      onProgress?.(0.56 + 0.34 * (end / Math.max(1, UNIT_ORDER.length)));
+      await yieldAnimationFrame();
+    }
+
+    cachedAtlas = finalizeAtlas(primitives, units, icons);
+    onProgress?.(1);
+    await yieldAnimationFrame();
+    return cachedAtlas;
+  })();
+
+  return atlasBuildPromise;
+}
+
+/**
+ * Pre-warms upgraded (Lv 2..10) and skinned sprites for placed units in a loaded facility
+ * so the first rendered frame of a saved complex has zero stutter.
+ */
+export async function prewarmPlantSpritesAsync(
+  atlas: SpriteAtlas,
+  placedUnits: Array<{ type: UnitTypeId; level?: number; facing?: number }>,
+  skinId: BuildingSkinId,
+  onProgress?: (ratio: number) => void
+): Promise<void> {
+  const seen = new Set<string>();
+  const tasks: Array<{ type: UnitTypeId; rotW: number; rotH: number; level: number }> = [];
+
+  for (const u of placedUnits) {
+    const def = UNITS[u.type];
+    const lv = Math.max(1, Math.min(10, Math.floor(u.level || 1)));
+    const needsWarm = lv > 1 || (skinId !== 'industrial_steel' && def.kind !== 'prop');
+    if (!needsWarm) continue;
+    const isRotated = u.facing === 1 || u.facing === 3;
+    const rotW = isRotated ? def.height : def.width;
+    const rotH = isRotated ? def.width : def.height;
+    const key = `${u.type}_${rotW}x${rotH}_L${lv}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      tasks.push({ type: u.type, rotW, rotH, level: lv });
+    }
+  }
+
+  if (tasks.length === 0) {
+    onProgress?.(1);
+    return;
+  }
+
+  const batchSize = 6;
+  for (let i = 0; i < tasks.length; i += batchSize) {
+    const end = Math.min(tasks.length, i + batchSize);
+    for (let j = i; j < end; j++) {
+      const task = tasks[j];
+      atlas.getSkinnedUnitSprite(skinId, task.type, task.rotW, task.rotH, task.level);
+    }
+    onProgress?.(end / tasks.length);
+    await yieldAnimationFrame();
+  }
+}
+
